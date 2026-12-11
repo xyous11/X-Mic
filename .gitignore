@@ -1,0 +1,23 @@
+# Gradle / Android
+.gradle/
+build/
+**/build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+*.keystore
+*.jks
+
+# .NET / Windows
+bin/
+obj/
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+
+# Logs & temp
+*.log
+dist/
