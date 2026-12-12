@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.xmic.app.audio.VoiceProfile
 import com.xmic.app.net.LanDiscovery
 import com.xmic.app.net.XMicProtocol
 import com.xmic.app.service.MicStreamService
@@ -289,6 +290,26 @@ fun XMicScreen() {
                         onValueChange = { MicStreamService.setGain(it) },
                         valueRange = 0.5f..4.0f
                     )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text("Voice Profile", fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = micState.profile == VoiceProfile.STUDIO_CLEAN,
+                            onClick = { MicStreamService.setProfile(VoiceProfile.STUDIO_CLEAN) },
+                            label = { Text("Studio Clean") }
+                        )
+                        FilterChip(
+                            selected = micState.profile == VoiceProfile.NOISY_ROOM,
+                            onClick = { MicStreamService.setProfile(VoiceProfile.NOISY_ROOM) },
+                            label = { Text("Noisy Room") }
+                        )
+                        FilterChip(
+                            selected = micState.profile == VoiceProfile.RAW,
+                            onClick = { MicStreamService.setProfile(VoiceProfile.RAW) },
+                            label = { Text("Raw") }
+                        )
+                    }
                 }
             }
 

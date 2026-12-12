@@ -1,6 +1,7 @@
 package com.xmic.app
 
 import com.xmic.app.audio.AudioProcessor
+import com.xmic.app.audio.VoiceProfile
 import com.xmic.app.net.XMicProtocol
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,7 +26,12 @@ class AudioProcessorTest {
 
     @Test
     fun noiseGateOpensOnLoudSignalAndAppliesGain() {
-        val processor = AudioProcessor(sensitivityThresholdDb = -40f, gain = 2.0f, isMuted = false)
+        val processor = AudioProcessor(
+            sensitivityThresholdDb = -40f,
+            gain = 2.0f,
+            isMuted = false,
+            profile = VoiceProfile.RAW
+        )
         // Loud signal (~ -6 dB)
         val samples = ShortArray(960) { 10000 }
         // Run a couple of frames so attack envelope settles near 1.0
@@ -38,6 +44,14 @@ class AudioProcessorTest {
 
         assertTrue(result.gateOpen)
         assertTrue(finalBuf[959] > 18000)
+    }
+
+    @Test
+    fun softLimiterCompressesPeaksWithoutExceedingOne() {
+        val limited = AudioProcessor.softLimit(1.8)
+        assertTrue(limited in 0.85..1.0)
+        val negLimited = AudioProcessor.softLimit(-2.5)
+        assertTrue(negLimited in -1.0..-0.85)
     }
 
     @Test

@@ -11,10 +11,13 @@ import android.content.pm.ServiceInfo
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.NoiseSuppressor
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.xmic.app.audio.AudioProcessor
+import com.xmic.app.audio.VoiceProfile
 import com.xmic.app.net.XMicProtocol
 import com.xmic.app.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +49,7 @@ data class MicState(
     val gateOpen: Boolean = false,
     val sensitivityDb: Float = -42f,
     val gain: Float = 1.0f,
+    val profile: VoiceProfile = VoiceProfile.STUDIO_CLEAN,
     val statusText: String = "Ready",
     val targetIp: String = "",
     val targetPort: Int = XMicProtocol.DEFAULT_STREAM_PORT,
@@ -122,7 +126,7 @@ class MicStreamService : Service() {
             ).coerceAtLeast(frameSamples * 2 * 4)
 
             val recorder = AudioRecord(
-                MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
                 sampleRate,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,
@@ -135,6 +139,13 @@ class MicStreamService : Service() {
                 stopSelf()
                 return@launch
             }
+
+            val noiseSuppressor = if (NoiseSuppressor.isAvailable()) {
+                runCatching { NoiseSuppressor.create(recorder.audioSessionId)?.apply { enabled = true } }.getOrNull()
+            } else null
+            val echoCanceler = if (AcousticEchoCanceler.isAvailable()) {
+                runCatching { AcousticEchoCanceler.create(recorder.audioSessionId)?.apply { enabled = true } }.getOrNull()
+            } else null
 
             val sampleBuf = ShortArray(frameSamples)
             val packetBuf = ByteArray(XMicProtocol.HEADER_SIZE + frameSamples * 2)
@@ -202,6 +213,8 @@ class MicStreamService : Service() {
                 )
             } finally {
                 runCatching { recorder.stop() }
+                runCatching { noiseSuppressor?.release() }
+                runCatching { echoCanceler?.release() }
                 recorder.release()
                 runCatching { udpSocket?.close() }
                 runCatching { tcpOut?.close() }
@@ -319,6 +332,11 @@ class MicStreamService : Service() {
         fun setMuted(muted: Boolean) {
             processor.isMuted = muted
             _state.value = _state.value.copy(isMuted = muted)
+        }
+
+        fun setProfile(profile: VoiceProfile) {
+            processor.profile = profile
+            _state.value = _state.value.copy(profile = profile)
         }
     }
 }
