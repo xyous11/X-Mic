@@ -11,11 +11,22 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,7 +72,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -97,26 +110,37 @@ private fun LiquidGlassCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val infinite = rememberInfiniteTransition(label = "glassRim")
+    val shimmer by infinite.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.55f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "shimmer"
+    )
+
     val glassFill = Brush.verticalGradient(
         colors = listOf(
-            Color.White.copy(alpha = 0.13f),
+            Color.White.copy(alpha = 0.14f),
             Color.White.copy(alpha = 0.05f)
         )
     )
     val glassBorder = Brush.linearGradient(
         colors = listOf(
-            Color.White.copy(alpha = 0.36f),
+            Color.White.copy(alpha = shimmer),
             Color.White.copy(alpha = 0.08f),
-            Color(0xFF4F8BFF).copy(alpha = 0.24f)
+            Color(0xFF38BDF8).copy(alpha = shimmer * 0.65f)
         )
     )
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(28.dp))
             .background(glassFill)
-            .border(width = 1.dp, brush = glassBorder, shape = RoundedCornerShape(26.dp))
+            .border(width = 1.dp, brush = glassBorder, shape = RoundedCornerShape(28.dp))
             .padding(18.dp),
         content = content
     )
@@ -130,19 +154,27 @@ private fun GlassPill(
     modifier: Modifier = Modifier,
     leadingIcon: (@Composable () -> Unit)? = null
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "pillScale"
+    )
     val bg = if (selected) {
         Brush.horizontalGradient(listOf(Color(0xFF4F8BFF), Color(0xFF38BDF8)))
     } else {
-        Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.09f), Color.White.copy(alpha = 0.06f)))
+        Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.06f)))
     }
-    val borderColor = if (selected) Color.White.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.14f)
+    val borderColor = if (selected) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.16f)
 
     Row(
         modifier = modifier
+            .scale(scale)
             .clip(RoundedCornerShape(50))
             .background(bg)
             .border(1.dp, borderColor, RoundedCornerShape(50))
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
@@ -228,24 +260,41 @@ fun XMicScreen() {
                 )
             )
     ) {
-        // Ambient Liquid Glass glow orbs
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        // Ambient Animated Liquid Glass glow orbs
+        val orbTransition = rememberInfiniteTransition(label = "orbs")
+        val orb1Offset by orbTransition.animateFloat(
+            initialValue = 0.12f,
+            targetValue = 0.34f,
+            animationSpec = infiniteRepeatable(tween(6500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "orb1"
+        )
+        val orb2Offset by orbTransition.animateFloat(
+            initialValue = 0.78f,
+            targetValue = 0.56f,
+            animationSpec = infiniteRepeatable(tween(7500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "orb2"
+        )
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .blur(40.dp)
+        ) {
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x444F8BFF), Color.Transparent),
-                    center = Offset(size.width * 0.15f, size.height * 0.12f),
+                    colors = listOf(Color(0x554F8BFF), Color.Transparent),
+                    center = Offset(size.width * orb1Offset, size.height * 0.14f),
                     radius = size.width * 0.65f
                 ),
-                center = Offset(size.width * 0.15f, size.height * 0.12f),
+                center = Offset(size.width * orb1Offset, size.height * 0.14f),
                 radius = size.width * 0.65f
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x3338BDF8), Color.Transparent),
-                    center = Offset(size.width * 0.88f, size.height * 0.72f),
+                    colors = listOf(Color(0x4438BDF8), Color.Transparent),
+                    center = Offset(size.width * 0.85f, size.height * orb2Offset),
                     radius = size.width * 0.7f
                 ),
-                center = Offset(size.width * 0.88f, size.height * 0.72f),
+                center = Offset(size.width * 0.85f, size.height * orb2Offset),
                 radius = size.width * 0.7f
             )
         }
@@ -296,10 +345,26 @@ fun XMicScreen() {
                         label = "orbColor"
                     )
 
+                    val orbInteraction = remember { MutableInteractionSource() }
+                    val orbPressed by orbInteraction.collectIsPressedAsState()
+                    val orbPressScale by animateFloatAsState(
+                        targetValue = if (orbPressed) 0.91f else 1f,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                        label = "orbPress"
+                    )
+                    val voicePulse by animateFloatAsState(
+                        targetValue = if (micState.isStreaming && !micState.isMuted && micState.gateOpen) {
+                            1.06f + ((micState.levelDb + 50f) / 50f).coerceIn(0f, 1f) * 0.10f
+                        } else 1f,
+                        animationSpec = spring(stiffness = Spring.StiffnessLow),
+                        label = "voicePulse"
+                    )
+
                     Box(
                         modifier = Modifier
                             .size(110.dp)
-                            .shadow(20.dp, CircleShape, ambientColor = orbColor, spotColor = orbColor)
+                            .scale(orbPressScale * voicePulse)
+                            .shadow(22.dp, CircleShape, ambientColor = orbColor, spotColor = orbColor)
                             .clip(CircleShape)
                             .background(
                                 Brush.radialGradient(
@@ -313,12 +378,12 @@ fun XMicScreen() {
                                 BorderStroke(
                                     1.5.dp,
                                     Brush.verticalGradient(
-                                        listOf(Color.White.copy(0.65f), Color.White.copy(0.12f))
+                                        listOf(Color.White.copy(0.75f), Color.White.copy(0.15f))
                                     )
                                 ),
                                 CircleShape
                             )
-                            .clickable {
+                            .clickable(interactionSource = orbInteraction, indication = null) {
                                 if (micState.isStreaming) {
                                     val intent = Intent(context, MicStreamService::class.java).apply {
                                         action = MicStreamService.ACTION_TOGGLE_MUTE
@@ -638,7 +703,12 @@ private fun VoiceLevelMeter(
     gateOpen: Boolean,
     isMuted: Boolean
 ) {
-    val normLevel = ((levelDb + 60f) / 60f).coerceIn(0f, 1f)
+    val targetNorm = ((levelDb + 60f) / 60f).coerceIn(0f, 1f)
+    val normLevel by animateFloatAsState(
+        targetValue = targetNorm,
+        animationSpec = tween(durationMillis = 70),
+        label = "meterLevel"
+    )
     val normThreshold = ((sensitivityDb + 60f) / 60f).coerceIn(0f, 1f)
     val barColor = when {
         isMuted -> Color(0xFFEF4444)

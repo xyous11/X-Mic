@@ -2,9 +2,11 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Net.Http;
+using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace XMic.Receiver;
 
@@ -13,12 +15,13 @@ public partial class MainWindow : Window
     private const string VbCableZipUrl = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip";
     private readonly AudioReceiverEngine _engine = new();
     private ReceiverMode _selectedMode = ReceiverMode.WifiUdp;
-    private List<AudioDeviceItem> _devices = [];
+    private AudioDeviceItem? _selectedDevice;
 
     public MainWindow()
     {
         InitializeComponent();
-        LoadDevices();
+        SourceInitialized += (_, _) => EnableWindows11GlassBackdrop();
+        AutoSelectVirtualMic();
 
         _engine.StatusChanged += status => Dispatcher.Invoke(() => StatusText.Text = status);
         _engine.RunningChanged += running => Dispatcher.Invoke(() => UpdateRunningUi(running));
@@ -27,73 +30,60 @@ public partial class MainWindow : Window
         Closed += (_, _) => _engine.Dispose();
     }
 
-    private void LoadDevices()
+    private void EnableWindows11GlassBackdrop()
     {
-        _devices = AudioReceiverEngine.GetOutputDevices();
-        DeviceCombo.ItemsSource = _devices;
-
-        int virtualIdx = _devices.FindIndex(d => d.IsVirtualMic);
-        if (virtualIdx >= 0)
+        try
         {
-            DeviceCombo.SelectedIndex = virtualIdx;
-            NoVirtualMicBanner.Visibility = Visibility.Collapsed;
-            UninstallDriverBtn.Visibility = Visibility.Visible;
+            var hwnd = new WindowInteropHelper(this).Handle;
+            int dark = 1;
+            DwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, ref dark, sizeof(int));
+            int backdrop = 3; // DWMSBT_TRANSIENTWINDOW (Acrylic)
+            DwmSetWindowAttribute(hwnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, ref backdrop, sizeof(int));
         }
-        else if (_devices.Count > 0)
+        catch
         {
-            DeviceCombo.SelectedIndex = 0;
-            NoVirtualMicBanner.Visibility = Visibility.Visible;
-            UninstallDriverBtn.Visibility = Visibility.Collapsed;
+            // Fallback on older Windows versions
         }
     }
 
-    private void RefreshDevices_Click(object sender, RoutedEventArgs e) => LoadDevices();
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
-    private void DeviceCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void AutoSelectVirtualMic()
     {
-        if (DeviceCombo.SelectedItem is AudioDeviceItem dev)
+        var devices = AudioReceiverEngine.GetOutputDevices();
+        _selectedDevice = devices.FirstOrDefault(d => d.IsVirtualMic);
+
+        if (_selectedDevice is { IsVirtualMic: true })
         {
-            NoVirtualMicBanner.Visibility = dev.IsVirtualMic ? Visibility.Collapsed : Visibility.Visible;
-            UninstallDriverBtn.Visibility = dev.IsVirtualMic ? Visibility.Visible : Visibility.Collapsed;
+            NoVirtualMicBanner.Visibility = Visibility.Collapsed;
+            DriverReadyPill.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _selectedDevice = devices.FirstOrDefault();
+            NoVirtualMicBanner.Visibility = Visibility.Visible;
+            DriverReadyPill.Visibility = Visibility.Collapsed;
         }
     }
 
     private async void InstallVbCable_Click(object sender, RoutedEventArgs e)
     {
         InstallDriverBtn.IsEnabled = false;
-        InstallDriverBtn.Content = "Downloading Virtual Mic Driver...";
+        InstallDriverBtn.Content = "Installing Silently...";
         try
         {
             await RunVbCableSetupAsync(uninstall: false);
-            LoadDevices();
+            AutoSelectVirtualMic();
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Auto-install failed: {ex.Message}\nOpening download page instead.", "X Mic");
-            Process.Start(new ProcessStartInfo("https://vb-audio.com/Cable/") { UseShellExecute = true });
+            MessageBox.Show($"Auto-install failed: {ex.Message}", "X Mic");
         }
         finally
         {
             InstallDriverBtn.IsEnabled = true;
-            InstallDriverBtn.Content = "Auto-Install Virtual Mic Driver (1-Click)";
-        }
-    }
-
-    private async void UninstallVbCable_Click(object sender, RoutedEventArgs e)
-    {
-        UninstallDriverBtn.IsEnabled = false;
-        try
-        {
-            await RunVbCableSetupAsync(uninstall: true);
-            LoadDevices();
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"Could not launch uninstaller: {ex.Message}", "X Mic");
-        }
-        finally
-        {
-            UninstallDriverBtn.IsEnabled = true;
+            InstallDriverBtn.Content = "Install Virtual Mic Driver (Silent)";
         }
     }
 
@@ -118,7 +108,8 @@ public partial class MainWindow : Window
         {
             UseShellExecute = true,
             Verb = "runas",
-            Arguments = uninstall ? "-u" : "-i"
+            WindowStyle = ProcessWindowStyle.Hidden,
+            Arguments = uninstall ? "-u -h" : "-i -h"
         };
         using var proc = Process.Start(psi);
         if (proc != null)
@@ -128,7 +119,6 @@ public partial class MainWindow : Window
 
         if (!uninstall)
         {
-            // Give Windows Audio Endpoint Builder a moment to register the new device, then rename & restore speakers
             await Task.Delay(800);
             WindowsAudioEndpointHelper.RenameVirtualMicEndpoints();
             WindowsAudioEndpointHelper.RestorePlaybackDevice(previousPlaybackId);
@@ -164,17 +154,18 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (DeviceCombo.SelectedItem is not AudioDeviceItem dev)
+        AutoSelectVirtualMic();
+        if (_selectedDevice is not AudioDeviceItem dev)
         {
-            MessageBox.Show("No audio output device selected.", "X Mic");
+            MessageBox.Show("No audio device found.", "X Mic");
             return;
         }
 
         if (!dev.IsVirtualMic)
         {
             var res = MessageBox.Show(
-                "You selected a Speaker device instead of a Virtual Microphone (VB-Cable).\n\nThis means you WILL hear your own voice on your speakers.\n\nContinue anyway?",
-                "X Mic — Speaker Monitor Warning",
+                "Virtual Mic Driver is not installed yet, so audio would play on your Speakers.\n\nClick 'Install Virtual Mic Driver (Silent)' first, or click Yes to test on Speakers.",
+                "X Mic",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
             if (res != MessageBoxResult.Yes) return;
@@ -198,6 +189,7 @@ public partial class MainWindow : Window
         {
             StatusBadge.Background = surface;
             StatusBadgeText.Text = "OFFLINE";
+            MutePulseRing.Opacity = 0;
             LevelBar.Width = 0;
             LevelDbText.Text = "Input: -96 dB";
             GateStateText.Text = "Offline";
@@ -224,6 +216,7 @@ public partial class MainWindow : Window
             MuteIconText.Text = "MUTED";
             MuteLabelText.Text = "MUTED • Click to Unmute";
             MuteLabelText.Foreground = red;
+            MutePulseRing.Opacity = 0;
             if (_engine.IsRunning)
             {
                 StatusBadge.Background = red;
@@ -250,8 +243,17 @@ public partial class MainWindow : Window
         double maxWidth = ((FrameworkElement)LevelBar.Parent).ActualWidth;
         if (maxWidth > 0)
         {
-            LevelBar.Width = maxWidth * norm;
+            var anim = new DoubleAnimation(maxWidth * norm, TimeSpan.FromMilliseconds(75))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            LevelBar.BeginAnimation(WidthProperty, anim);
         }
+
+        MutePulseRing.Opacity = (!muted && gateOpen) ? 0.85 : 0.0;
+        double targetScale = (!muted && gateOpen) ? (1.0 + norm * 0.16) : 1.0;
+        PulseScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(targetScale, TimeSpan.FromMilliseconds(90)));
+        PulseScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(targetScale, TimeSpan.FromMilliseconds(90)));
 
         var brush = muted
             ? (Brush)FindResource("RedBrush")

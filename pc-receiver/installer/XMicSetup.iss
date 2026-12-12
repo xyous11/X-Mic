@@ -12,6 +12,7 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 DefaultDirName={autopf}\{#MyAppName}
+DirExistsWarning=no
 DefaultGroupName={#MyAppName}
 LicenseFile=..\..\LICENSE
 OutputDir=..\..\dist\windows-setup
@@ -46,3 +47,6 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChang
 
 [UninstallRun]
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--uninstall-driver"; RunOnceId: "UninstallXMicDriver"; Flags: waituntilterminated
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}"
