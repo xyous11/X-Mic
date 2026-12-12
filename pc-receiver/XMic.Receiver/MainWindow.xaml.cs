@@ -128,8 +128,9 @@ public partial class MainWindow : Window
 
         if (!uninstall)
         {
-            // Give Windows Audio Endpoint Builder a moment to register the new device, then restore user's speakers
+            // Give Windows Audio Endpoint Builder a moment to register the new device, then rename & restore speakers
             await Task.Delay(800);
+            WindowsAudioEndpointHelper.RenameVirtualMicEndpoints();
             WindowsAudioEndpointHelper.RestorePlaybackDevice(previousPlaybackId);
         }
     }

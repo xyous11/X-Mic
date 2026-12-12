@@ -1,14 +1,53 @@
 using System.Runtime.InteropServices;
+using Microsoft.Win32;
 using NAudio.CoreAudioApi;
 
 namespace XMic.Receiver;
 
 /// <summary>
 /// Saves and restores the user's default Windows playback device (Speakers/Headphones)
-/// so installing VB-Cable never hijacks the user's Sound Output.
+/// and renames the VB-Cable capture endpoint to "Microphone (X Mic Device)".
 /// </summary>
 internal static class WindowsAudioEndpointHelper
 {
+    public static void RenameVirtualMicEndpoints()
+    {
+        RenameInSubtree(@"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Capture", "Microphone", "X Mic Device");
+        RenameInSubtree(@"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render", "X Mic", "X Mic Virtual Bridge");
+    }
+
+    private static void RenameInSubtree(string basePath, string deviceDesc, string interfaceName)
+    {
+        try
+        {
+            using var baseKey = Registry.LocalMachine.OpenSubKey(basePath, writable: false);
+            if (baseKey == null) return;
+
+            foreach (string id in baseKey.GetSubKeyNames())
+            {
+                using var propKey = Registry.LocalMachine.OpenSubKey($@"{basePath}\{id}\Properties", writable: true);
+                if (propKey == null) continue;
+
+                const string descVal = "{a45c254e-df1c-4efd-8020-67d146a850e0},2";
+                const string ifaceVal = "{b3f8fa53-0004-438e-9003-51a46e139bfc},6";
+                const string friendlyVal = "{a45c254e-df1c-4efd-8020-67d146a850e0},14";
+
+                string? curIface = propKey.GetValue(ifaceVal)?.ToString();
+                string? curFriendly = propKey.GetValue(friendlyVal)?.ToString();
+                if ((curIface?.Contains("VB-Audio", StringComparison.OrdinalIgnoreCase) == true) ||
+                    (curFriendly?.Contains("VB-Audio", StringComparison.OrdinalIgnoreCase) == true))
+                {
+                    propKey.SetValue(descVal, deviceDesc, RegistryValueKind.String);
+                    propKey.SetValue(ifaceVal, interfaceName, RegistryValueKind.String);
+                    propKey.SetValue(friendlyVal, $"{deviceDesc} ({interfaceName})", RegistryValueKind.String);
+                }
+            }
+        }
+        catch
+        {
+            // Requires administrator privileges (handled during Setup / UAC)
+        }
+    }
     public static string? GetDefaultPlaybackDeviceId()
     {
         try

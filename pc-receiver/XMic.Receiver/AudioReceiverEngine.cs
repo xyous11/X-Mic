@@ -42,6 +42,7 @@ public sealed class AudioReceiverEngine : IDisposable
         {
             var caps = WaveOut.GetCapabilities(i);
             bool isVirtual = caps.ProductName.Contains("CABLE", StringComparison.OrdinalIgnoreCase)
+                             || caps.ProductName.Contains("X Mic", StringComparison.OrdinalIgnoreCase)
                              || caps.ProductName.Contains("VoiceMeeter", StringComparison.OrdinalIgnoreCase)
                              || caps.ProductName.Contains("Virtual", StringComparison.OrdinalIgnoreCase);
             list.Add(new AudioDeviceItem(i, caps.ProductName, isVirtual));
