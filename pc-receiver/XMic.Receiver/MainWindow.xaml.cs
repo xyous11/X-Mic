@@ -97,8 +97,10 @@ public partial class MainWindow : Window
         }
     }
 
-    private static async Task RunVbCableSetupAsync(bool uninstall)
+    public static async Task RunVbCableSetupAsync(bool uninstall)
     {
+        string? previousPlaybackId = uninstall ? null : WindowsAudioEndpointHelper.GetDefaultPlaybackDeviceId();
+
         string workDir = Path.Combine(Path.GetTempPath(), "XMicVBCable");
         Directory.CreateDirectory(workDir);
         string zipPath = Path.Combine(workDir, "vbcable.zip");
@@ -122,6 +124,13 @@ public partial class MainWindow : Window
         if (proc != null)
         {
             await proc.WaitForExitAsync();
+        }
+
+        if (!uninstall)
+        {
+            // Give Windows Audio Endpoint Builder a moment to register the new device, then restore user's speakers
+            await Task.Delay(800);
+            WindowsAudioEndpointHelper.RestorePlaybackDevice(previousPlaybackId);
         }
     }
 

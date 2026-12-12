@@ -1,0 +1,46 @@
+#define MyAppName "X Mic"
+#define MyAppVersion "1.0.0"
+#define MyAppPublisher "Xyous (IG: @dwv4.life | Discord: @xyous)"
+#define MyAppURL "https://github.com/xyous11/X-Mic"
+#define MyAppExeName "XMic.Receiver.exe"
+
+[Setup]
+AppId={{8D6E4A2B-9A14-4C9E-B2D7-5C6A9E44F110}
+AppName={#MyAppName}
+AppVersion={#MyAppVersion}
+AppPublisher={#MyAppPublisher}
+AppPublisherURL={#MyAppURL}
+AppSupportURL={#MyAppURL}
+DefaultDirName={autopf}\{#MyAppName}
+DefaultGroupName={#MyAppName}
+LicenseFile=..\..\LICENSE
+OutputDir=..\..\dist\windows-setup
+OutputBaseFilename=XMic-Setup
+SetupIconFile=..\XMic.Receiver\Assets\xmic.ico
+UninstallDisplayIcon={app}\{#MyAppExeName}
+Compression=lzma
+SolidCompression=yes
+WizardStyle=modern
+PrivilegesRequired=admin
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+Name: "installdriver"; Description: "Install Virtual Microphone Driver (keeps your speakers as default output)"; GroupDescription: "Audio Driver:"
+
+[Files]
+Source: "..\..\dist\windows-v2\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
+Name: "{group}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--install-driver"; Tasks: installdriver; StatusMsg: "Installing Virtual Microphone Driver and preserving speaker output..."; Flags: waituntilterminated
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--uninstall-driver"; RunOnceId: "UninstallXMicDriver"; Flags: waituntilterminated
