@@ -8,10 +8,12 @@
     <Nullable>enable</Nullable>
     <AssemblyName>XMic.Receiver</AssemblyName>
     <ApplicationIcon>Assets\xmic.ico</ApplicationIcon>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="YellowDogMan.RRNoise.NET" Version="0.1.9" />
   </ItemGroup>
 
   <ItemGroup>

@@ -147,75 +147,82 @@ class MicStreamService : Service() {
             val packetBuf = ByteArray(XMicProtocol.HEADER_SIZE + frameSamples * 2)
             var sequence = 0
 
-            var udpSocket: DatagramSocket? = null
-            var udpAddr: InetAddress? = null
-            var tcpSocket: Socket? = null
-            var tcpServer: ServerSocket? = null
-            var tcpOut: OutputStream? = null
-
             try {
-                when (mode) {
-                    TransportMode.WIFI_UDP -> {
-                        udpSocket = DatagramSocket()
-                        udpAddr = InetAddress.getByName(ip)
-                    }
-                    TransportMode.WIFI_TCP -> {
-                        tcpSocket = Socket(ip, port).apply { tcpNoDelay = true }
-                        tcpOut = tcpSocket.getOutputStream()
-                        _state.value = _state.value.copy(statusText = "Connected TCP to $ip:$port")
-                    }
-                    TransportMode.USB_ADB -> {
-                        tcpServer = ServerSocket(port)
-                        val client = tcpServer.accept().apply { tcpNoDelay = true }
-                        tcpSocket = client
-                        tcpOut = client.getOutputStream()
-                        _state.value = _state.value.copy(statusText = "USB Connected")
-                    }
-                }
-
                 recorder.startRecording()
                 while (isActive) {
-                    val read = recorder.read(sampleBuf, 0, frameSamples, AudioRecord.READ_BLOCKING)
-                    if (read <= 0) continue
+                    var udpSocket: DatagramSocket? = null
+                    var udpAddr: InetAddress? = null
+                    var tcpSocket: Socket? = null
+                    var tcpServer: ServerSocket? = null
+                    var tcpOut: OutputStream? = null
 
-                    val res = processor.process(sampleBuf, read)
-                    val frame = XMicProtocol.encodeAudioFrame(
-                        samples = sampleBuf,
-                        sampleCount = read,
-                        sampleRateHz = sampleRate,
-                        sequence = sequence++,
-                        levelDb = res.levelDb,
-                        isMuted = processor.isMuted,
-                        gateOpen = res.gateOpen,
-                        outBuffer = packetBuf
-                    )
-                    val totalBytes = XMicProtocol.HEADER_SIZE + read * 2
+                    try {
+                        when (mode) {
+                            TransportMode.WIFI_UDP -> {
+                                udpSocket = DatagramSocket()
+                                udpAddr = InetAddress.getByName(ip)
+                                _state.value = _state.value.copy(statusText = "Live · Wi-Fi")
+                            }
+                            TransportMode.WIFI_TCP -> {
+                                _state.value = _state.value.copy(statusText = "Connecting TCP...")
+                                tcpSocket = Socket(ip, port).apply { tcpNoDelay = true }
+                                tcpOut = tcpSocket.getOutputStream()
+                                _state.value = _state.value.copy(statusText = "Live · TCP")
+                            }
+                            TransportMode.USB_ADB -> {
+                                _state.value = _state.value.copy(statusText = "Waiting for USB...")
+                                tcpServer = ServerSocket(port)
+                                val client = tcpServer.accept().apply { tcpNoDelay = true }
+                                tcpSocket = client
+                                tcpOut = client.getOutputStream()
+                                _state.value = _state.value.copy(statusText = "Live · USB")
+                            }
+                        }
 
-                    if (mode == TransportMode.WIFI_UDP && udpSocket != null && udpAddr != null) {
-                        udpSocket.send(DatagramPacket(frame, totalBytes, udpAddr, port))
-                    } else if (tcpOut != null) {
-                        tcpOut.write(frame, 0, totalBytes)
-                    }
+                        while (isActive) {
+                            val read = recorder.read(sampleBuf, 0, frameSamples, AudioRecord.READ_BLOCKING)
+                            if (read <= 0) continue
 
-                    if (sequence % 3 == 0) {
-                        _telemetry.value = MicTelemetry(levelDb = res.levelDb, gateOpen = res.gateOpen)
+                            val res = processor.process(sampleBuf, read)
+                            val frame = XMicProtocol.encodeAudioFrame(
+                                samples = sampleBuf,
+                                sampleCount = read,
+                                sampleRateHz = sampleRate,
+                                sequence = sequence++,
+                                levelDb = res.levelDb,
+                                isMuted = processor.isMuted,
+                                gateOpen = res.gateOpen,
+                                outBuffer = packetBuf
+                            )
+                            val totalBytes = XMicProtocol.HEADER_SIZE + read * 2
+
+                            if (mode == TransportMode.WIFI_UDP && udpSocket != null && udpAddr != null) {
+                                udpSocket.send(DatagramPacket(frame, totalBytes, udpAddr, port))
+                            } else if (tcpOut != null) {
+                                tcpOut.write(frame, 0, totalBytes)
+                            }
+
+                            if (sequence % 3 == 0) {
+                                _telemetry.value = MicTelemetry(levelDb = res.levelDb, gateOpen = res.gateOpen)
+                            }
+                        }
+                    } catch (_: Exception) {
+                        if (isActive) {
+                            _state.value = _state.value.copy(statusText = "Reconnecting...")
+                            kotlinx.coroutines.delay(1000)
+                        }
+                    } finally {
+                        runCatching { udpSocket?.close() }
+                        runCatching { tcpOut?.close() }
+                        runCatching { tcpSocket?.close() }
+                        runCatching { tcpServer?.close() }
                     }
                 }
-            } catch (e: Exception) {
-                _state.value = _state.value.copy(
-                    statusText = "Disconnected: ${e.message ?: "Stream error"}"
-                )
             } finally {
                 runCatching { recorder.stop() }
                 recorder.release()
-                runCatching { udpSocket?.close() }
-                runCatching { tcpOut?.close() }
-                runCatching { tcpSocket?.close() }
-                runCatching { tcpServer?.close() }
                 _telemetry.value = MicTelemetry()
-                _state.value = _state.value.copy(
-                    isStreaming = false
-                )
+                _state.value = _state.value.copy(isStreaming = false, statusText = "Ready")
             }
         }
     }

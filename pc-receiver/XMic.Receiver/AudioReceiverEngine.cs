@@ -29,8 +29,15 @@ public sealed class AudioReceiverEngine : IDisposable
     private bool _hasReceivedUdp;
     private bool _playbackStarted;
 
+    private readonly VoiceIsolationProcessor _voiceAi = new();
     public volatile bool LocalMute;
     public volatile float OutputGain = 1.0f;
+    public NoiseMode NoiseMode
+    {
+        get => _voiceAi.Mode;
+        set => _voiceAi.Mode = value;
+    }
+    public bool IsAiAvailable => _voiceAi.IsAvailable;
     public bool IsRunning => _cts is not null && !_cts.IsCancellationRequested;
 
     public event Action<string>? StatusChanged;
@@ -286,17 +293,7 @@ public sealed class AudioReceiverEngine : IDisposable
         if (!effectivelyMuted)
         {
             byte[] data = frame.PcmPayload.ToArray();
-            float gain = OutputGain;
-            if (Math.Abs(gain - 1.0f) > 0.02f)
-            {
-                for (int i = 0; i + 1 < data.Length; i += 2)
-                {
-                    short sample = (short)(data[i] | (data[i + 1] << 8));
-                    int scaled = Math.Clamp((int)(sample * gain), short.MinValue, short.MaxValue);
-                    data[i] = (byte)(scaled & 0xFF);
-                    data[i + 1] = (byte)((scaled >> 8) & 0xFF);
-                }
-            }
+            _voiceAi.ProcessPcm16(data, data.Length, OutputGain);
             buffer.AddSamples(data, 0, data.Length);
         }
         else if (!_playbackStarted)
@@ -311,8 +308,13 @@ public sealed class AudioReceiverEngine : IDisposable
             _playbackStarted = true;
         }
 
-        TelemetryUpdated?.Invoke(frame.LevelDb, frame.GateOpen, effectivelyMuted, frame.Sequence);
+        bool voiceDetected = !effectivelyMuted && (frame.GateOpen || _voiceAi.LastVadProbability >= 0.55f);
+        TelemetryUpdated?.Invoke(frame.LevelDb, voiceDetected, effectivelyMuted, frame.Sequence);
     }
 
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        Stop();
+        _voiceAi.Dispose();
+    }
 }

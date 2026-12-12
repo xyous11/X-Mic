@@ -148,12 +148,24 @@ public partial class MainWindow : Window
     {
         if (ToggleNoisy != null && ToggleStudio.IsChecked == true && ToggleNoisy.IsChecked == true)
             ToggleNoisy.IsChecked = false;
+        UpdateNoiseMode();
     }
 
     private void ToggleNoisy_Changed(object sender, RoutedEventArgs e)
     {
         if (ToggleStudio != null && ToggleNoisy.IsChecked == true && ToggleStudio.IsChecked == true)
             ToggleStudio.IsChecked = false;
+        UpdateNoiseMode();
+    }
+
+    private void UpdateNoiseMode()
+    {
+        if (ToggleStudio?.IsChecked == true)
+            _engine.NoiseMode = NoiseMode.Studio;
+        else if (ToggleNoisy?.IsChecked == true)
+            _engine.NoiseMode = NoiseMode.Noisy;
+        else
+            _engine.NoiseMode = NoiseMode.Off;
     }
 
     private void ToggleReduceMotion_Changed(object sender, RoutedEventArgs e)

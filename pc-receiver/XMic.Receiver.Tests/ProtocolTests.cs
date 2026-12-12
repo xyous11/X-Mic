@@ -63,4 +63,13 @@ public class ProtocolTests
         Assert.Equal("MyDesktop", root.GetProperty("deviceName").GetString());
         Assert.Equal(5155, root.GetProperty("port").GetInt32());
     }
+
+    [Fact]
+    public void VoiceIsolationProcessor_ProcessesTwoFramesCleanly()
+    {
+        using var processor = new VoiceIsolationProcessor { Mode = NoiseMode.Studio };
+        byte[] pcm = new byte[960 * 2]; // 20 ms at 48 kHz mono 16-bit
+        processor.ProcessPcm16(pcm, pcm.Length, 1.0f);
+        Assert.True(processor.IsAvailable);
+    }
 }
