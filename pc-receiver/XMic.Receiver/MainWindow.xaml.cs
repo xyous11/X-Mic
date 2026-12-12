@@ -1,4 +1,7 @@
 using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -7,6 +10,7 @@ namespace XMic.Receiver;
 
 public partial class MainWindow : Window
 {
+    private const string VbCableZipUrl = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip";
     private readonly AudioReceiverEngine _engine = new();
     private ReceiverMode _selectedMode = ReceiverMode.WifiUdp;
     private List<AudioDeviceItem> _devices = [];
@@ -33,31 +37,91 @@ public partial class MainWindow : Window
         {
             DeviceCombo.SelectedIndex = virtualIdx;
             NoVirtualMicBanner.Visibility = Visibility.Collapsed;
+            UninstallDriverBtn.Visibility = Visibility.Visible;
         }
         else if (_devices.Count > 0)
         {
             DeviceCombo.SelectedIndex = 0;
             NoVirtualMicBanner.Visibility = Visibility.Visible;
+            UninstallDriverBtn.Visibility = Visibility.Collapsed;
         }
     }
+
+    private void RefreshDevices_Click(object sender, RoutedEventArgs e) => LoadDevices();
 
     private void DeviceCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (DeviceCombo.SelectedItem is AudioDeviceItem dev)
         {
             NoVirtualMicBanner.Visibility = dev.IsVirtualMic ? Visibility.Collapsed : Visibility.Visible;
+            UninstallDriverBtn.Visibility = dev.IsVirtualMic ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
-    private void InstallVbCable_Click(object sender, RoutedEventArgs e)
+    private async void InstallVbCable_Click(object sender, RoutedEventArgs e)
     {
+        InstallDriverBtn.IsEnabled = false;
+        InstallDriverBtn.Content = "Downloading Virtual Mic Driver...";
         try
         {
+            await RunVbCableSetupAsync(uninstall: false);
+            LoadDevices();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Auto-install failed: {ex.Message}\nOpening download page instead.", "X Mic");
             Process.Start(new ProcessStartInfo("https://vb-audio.com/Cable/") { UseShellExecute = true });
         }
-        catch
+        finally
         {
-            MessageBox.Show("Open https://vb-audio.com/Cable/ in your browser to install VB-Cable.", "X Mic");
+            InstallDriverBtn.IsEnabled = true;
+            InstallDriverBtn.Content = "Auto-Install Virtual Mic Driver (1-Click)";
+        }
+    }
+
+    private async void UninstallVbCable_Click(object sender, RoutedEventArgs e)
+    {
+        UninstallDriverBtn.IsEnabled = false;
+        try
+        {
+            await RunVbCableSetupAsync(uninstall: true);
+            LoadDevices();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Could not launch uninstaller: {ex.Message}", "X Mic");
+        }
+        finally
+        {
+            UninstallDriverBtn.IsEnabled = true;
+        }
+    }
+
+    private static async Task RunVbCableSetupAsync(bool uninstall)
+    {
+        string workDir = Path.Combine(Path.GetTempPath(), "XMicVBCable");
+        Directory.CreateDirectory(workDir);
+        string zipPath = Path.Combine(workDir, "vbcable.zip");
+        string setupExe = Path.Combine(workDir, Environment.Is64BitOperatingSystem ? "VBCABLE_Setup_x64.exe" : "VBCABLE_Setup.exe");
+
+        if (!File.Exists(setupExe))
+        {
+            using var http = new HttpClient();
+            byte[] data = await http.GetByteArrayAsync(VbCableZipUrl);
+            await File.WriteAllBytesAsync(zipPath, data);
+            ZipFile.ExtractToDirectory(zipPath, workDir, overwriteFiles: true);
+        }
+
+        var psi = new ProcessStartInfo(setupExe)
+        {
+            UseShellExecute = true,
+            Verb = "runas",
+            Arguments = uninstall ? "-u" : "-i"
+        };
+        using var proc = Process.Start(psi);
+        if (proc != null)
+        {
+            await proc.WaitForExitAsync();
         }
     }
 
@@ -148,7 +212,7 @@ public partial class MainWindow : Window
         {
             MuteButton.Background = red;
             MuteIconText.Text = "MUTED";
-            MuteLabelText.Text = "MUTED (Click to Unmute)";
+            MuteLabelText.Text = "MUTED • Click to Unmute";
             MuteLabelText.Foreground = red;
             if (_engine.IsRunning)
             {
@@ -160,7 +224,7 @@ public partial class MainWindow : Window
         {
             MuteButton.Background = _engine.IsRunning ? primary : surface;
             MuteIconText.Text = "MIC";
-            MuteLabelText.Text = "MIC LIVE (Click to Mute)";
+            MuteLabelText.Text = "MIC LIVE • Click to Mute";
             MuteLabelText.Foreground = (Brush)FindResource("TextPrimaryBrush");
             if (_engine.IsRunning)
             {

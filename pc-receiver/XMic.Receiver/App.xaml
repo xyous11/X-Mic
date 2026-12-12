@@ -3,14 +3,22 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-        <SolidColorBrush x:Key="BgBrush" Color="#0D1117"/>
-        <SolidColorBrush x:Key="CardBrush" Color="#161B22"/>
-        <SolidColorBrush x:Key="SurfaceBrush" Color="#21262D"/>
+        <LinearGradientBrush x:Key="GlassFillBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#22FFFFFF" Offset="0"/>
+            <GradientStop Color="#0DFFFFFF" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="GlassBorderBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#58FFFFFF" Offset="0"/>
+            <GradientStop Color="#16FFFFFF" Offset="0.6"/>
+            <GradientStop Color="#384F8BFF" Offset="1"/>
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="SurfaceBrush" Color="#1EFFFFFF"/>
         <SolidColorBrush x:Key="PrimaryBrush" Color="#4F8BFF"/>
+        <SolidColorBrush x:Key="CyanBrush" Color="#38BDF8"/>
         <SolidColorBrush x:Key="GreenBrush" Color="#22C55E"/>
         <SolidColorBrush x:Key="RedBrush" Color="#EF4444"/>
         <SolidColorBrush x:Key="AmberBrush" Color="#F59E0B"/>
-        <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F0F6FC"/>
-        <SolidColorBrush x:Key="TextSecondaryBrush" Color="#8B949E"/>
+        <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="TextSecondaryBrush" Color="#94A3B8"/>
     </Application.Resources>
 </Application>

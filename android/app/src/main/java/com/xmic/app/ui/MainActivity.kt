@@ -8,14 +8,18 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -38,14 +43,12 @@ import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,8 +62,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -76,6 +81,7 @@ import kotlin.math.roundToInt
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContent {
             XMicTheme {
                 XMicScreen()
@@ -85,6 +91,74 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class ConnectionTab { WIFI_AUTO, MANUAL_IP, USB }
+
+@Composable
+private fun LiquidGlassCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val glassFill = Brush.verticalGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.13f),
+            Color.White.copy(alpha = 0.05f)
+        )
+    )
+    val glassBorder = Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.36f),
+            Color.White.copy(alpha = 0.08f),
+            Color(0xFF4F8BFF).copy(alpha = 0.24f)
+        )
+    )
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .background(glassFill)
+            .border(width = 1.dp, brush = glassBorder, shape = RoundedCornerShape(26.dp))
+            .padding(18.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun GlassPill(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null
+) {
+    val bg = if (selected) {
+        Brush.horizontalGradient(listOf(Color(0xFF4F8BFF), Color(0xFF38BDF8)))
+    } else {
+        Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.09f), Color.White.copy(alpha = 0.06f)))
+    }
+    val borderColor = if (selected) Color.White.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.14f)
+
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .border(1.dp, borderColor, RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        if (leadingIcon != null) {
+            leadingIcon()
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White
+        )
+    }
+}
 
 @Composable
 fun XMicScreen() {
@@ -145,16 +219,44 @@ fun XMicScreen() {
         context.startService(intent)
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background
-    ) { padding ->
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF060913), Color(0xFF0E1729), Color(0xFF070B14))
+                )
+            )
+    ) {
+        // Ambient Liquid Glass glow orbs
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x444F8BFF), Color.Transparent),
+                    center = Offset(size.width * 0.15f, size.height * 0.12f),
+                    radius = size.width * 0.65f
+                ),
+                center = Offset(size.width * 0.15f, size.height * 0.12f),
+                radius = size.width * 0.65f
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x3338BDF8), Color.Transparent),
+                    center = Offset(size.width * 0.88f, size.height * 0.72f),
+                    radius = size.width * 0.7f
+                ),
+                center = Offset(size.width * 0.88f, size.height * 0.72f),
+                radius = size.width * 0.7f
+            )
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Header
             Row(
@@ -166,43 +268,56 @@ fun XMicScreen() {
                     Text(
                         text = "X Mic",
                         style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
                     )
                     Text(
                         text = micState.statusText,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = Color(0xFF94A3B8)
                     )
                 }
                 StatusBadge(isStreaming = micState.isStreaming, isMuted = micState.isMuted)
             }
 
-            // Live VU Meter + Big Mute Button
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(20.dp)
-            ) {
+            // Liquid Glass Live VU Meter + Glowing Mute Orb
+            LiquidGlassCard {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    val muteBg by animateColorAsState(
+                    val orbColor by animateColorAsState(
                         targetValue = when {
-                            micState.isMuted -> MaterialTheme.colorScheme.error
-                            micState.isStreaming -> MaterialTheme.colorScheme.primary
-                            else -> MaterialTheme.colorScheme.surfaceVariant
+                            micState.isMuted -> Color(0xFFEF4444)
+                            micState.isStreaming -> Color(0xFF4F8BFF)
+                            else -> Color(0x33FFFFFF)
                         },
-                        label = "muteBg"
+                        label = "orbColor"
                     )
 
                     Box(
                         modifier = Modifier
-                            .size(104.dp)
+                            .size(110.dp)
+                            .shadow(20.dp, CircleShape, ambientColor = orbColor, spotColor = orbColor)
                             .clip(CircleShape)
-                            .background(muteBg)
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        orbColor.copy(alpha = 0.95f),
+                                        orbColor.copy(alpha = 0.65f)
+                                    )
+                                )
+                            )
+                            .border(
+                                BorderStroke(
+                                    1.5.dp,
+                                    Brush.verticalGradient(
+                                        listOf(Color.White.copy(0.65f), Color.White.copy(0.12f))
+                                    )
+                                ),
+                                CircleShape
+                            )
                             .clickable {
                                 if (micState.isStreaming) {
                                     val intent = Intent(context, MicStreamService::class.java).apply {
@@ -219,15 +334,15 @@ fun XMicScreen() {
                             imageVector = if (micState.isMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
                             contentDescription = if (micState.isMuted) "Unmute" else "Mute",
                             tint = Color.White,
-                            modifier = Modifier.size(44.dp)
+                            modifier = Modifier.size(46.dp)
                         )
                     }
 
                     Text(
-                        text = if (micState.isMuted) "MUTED (Tap to Unmute)" else "MIC LIVE (Tap to Mute)",
+                        text = if (micState.isMuted) "MUTED • Tap to Unmute" else "MIC LIVE • Tap to Mute",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (micState.isMuted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                        color = if (micState.isMuted) Color(0xFFFCA5A5) else Color.White
                     )
 
                     VoiceLevelMeter(
@@ -239,110 +354,96 @@ fun XMicScreen() {
                 }
             }
 
-            // Voice Sensitivity & Gain Controls
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(20.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+            // Voice Sensitivity, Gain & Studio Profile Card
+            LiquidGlassCard {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Voice Sensitivity (Noise Gate)", fontWeight = FontWeight.SemiBold)
+                        Text("Voice Sensitivity (Noise Gate)", fontWeight = FontWeight.SemiBold, color = Color.White)
                         Text(
                             "${micState.sensitivityDb.roundToInt()} dB",
-                            color = MaterialTheme.colorScheme.primary,
+                            color = Color(0xFF38BDF8),
                             fontWeight = FontWeight.Bold
                         )
                     }
                     Slider(
                         value = micState.sensitivityDb,
                         onValueChange = { MicStreamService.setSensitivityDb(it) },
-                        valueRange = -60f..0f
+                        valueRange = -60f..0f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color.White,
+                            activeTrackColor = Color(0xFF4F8BFF),
+                            inactiveTrackColor = Color.White.copy(alpha = 0.16f)
+                        )
                     )
-                    Text(
-                        text = "Lower = more sensitive (picks up quiet voice). Higher = blocks background noise.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Mic Gain Boost", fontWeight = FontWeight.SemiBold)
+                        Text("Mic Gain Boost", fontWeight = FontWeight.SemiBold, color = Color.White)
                         Text(
                             String.format("%.1fx", micState.gain),
-                            color = MaterialTheme.colorScheme.primary,
+                            color = Color(0xFF38BDF8),
                             fontWeight = FontWeight.Bold
                         )
                     }
                     Slider(
                         value = micState.gain,
                         onValueChange = { MicStreamService.setGain(it) },
-                        valueRange = 0.5f..4.0f
+                        valueRange = 0.5f..4.0f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color.White,
+                            activeTrackColor = Color(0xFF38BDF8),
+                            inactiveTrackColor = Color.White.copy(alpha = 0.16f)
+                        )
                     )
 
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("Voice Profile", fontWeight = FontWeight.SemiBold)
+                    Text("Voice Profile", fontWeight = FontWeight.SemiBold, color = Color.White)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
+                        GlassPill(
                             selected = micState.profile == VoiceProfile.STUDIO_CLEAN,
                             onClick = { MicStreamService.setProfile(VoiceProfile.STUDIO_CLEAN) },
-                            label = { Text("Studio Clean") }
+                            label = "Studio Clean"
                         )
-                        FilterChip(
+                        GlassPill(
                             selected = micState.profile == VoiceProfile.NOISY_ROOM,
                             onClick = { MicStreamService.setProfile(VoiceProfile.NOISY_ROOM) },
-                            label = { Text("Noisy Room") }
+                            label = "Noisy Room"
                         )
-                        FilterChip(
+                        GlassPill(
                             selected = micState.profile == VoiceProfile.RAW,
                             onClick = { MicStreamService.setProfile(VoiceProfile.RAW) },
-                            label = { Text("Raw") }
+                            label = "Raw"
                         )
                     }
                 }
             }
 
-            // Easy Connection Panel
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(20.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text("Connection", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            // Easy Connection Liquid Glass Card
+            LiquidGlassCard {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Connection", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
+                        GlassPill(
                             selected = selectedTab == ConnectionTab.WIFI_AUTO,
                             onClick = { selectedTab = ConnectionTab.WIFI_AUTO },
-                            label = { Text("Wi-Fi Auto") },
-                            leadingIcon = { Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            label = "Wi-Fi Auto",
+                            leadingIcon = { Icon(Icons.Rounded.Wifi, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp)) }
                         )
-                        FilterChip(
+                        GlassPill(
                             selected = selectedTab == ConnectionTab.MANUAL_IP,
                             onClick = { selectedTab = ConnectionTab.MANUAL_IP },
-                            label = { Text("Manual IP") }
+                            label = "Manual IP"
                         )
-                        FilterChip(
+                        GlassPill(
                             selected = selectedTab == ConnectionTab.USB,
                             onClick = { selectedTab = ConnectionTab.USB },
-                            label = { Text("USB") },
-                            leadingIcon = { Icon(Icons.Rounded.Usb, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            label = "USB",
+                            leadingIcon = { Icon(Icons.Rounded.Usb, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp)) }
                         )
                     }
 
@@ -350,38 +451,36 @@ fun XMicScreen() {
                         ConnectionTab.WIFI_AUTO -> {
                             if (discoveredReceivers.isEmpty()) {
                                 Text(
-                                    text = "Searching for X Mic PC Receiver on your Wi-Fi network...",
+                                    text = "Searching for X Mic PC Receiver on your Wi-Fi...",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = Color(0xFF94A3B8)
                                 )
                             } else {
                                 discoveredReceivers.forEach { peer ->
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.surfaceVariant,
-                                        shape = RoundedCornerShape(12.dp),
+                                    Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(Color.White.copy(alpha = 0.08f))
+                                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
                                             .clickable {
                                                 manualIp = peer.ip
                                                 manualPort = peer.port.toString()
                                                 startWith(peer.ip, peer.port, TransportMode.WIFI_UDP)
                                             }
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Row(
-                                            modifier = Modifier.padding(12.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Icon(Icons.Rounded.Computer, contentDescription = null)
-                                                Spacer(Modifier.width(12.dp))
-                                                Column {
-                                                    Text(peer.deviceName, fontWeight = FontWeight.SemiBold)
-                                                    Text("${peer.ip}:${peer.port}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                }
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.Rounded.Computer, contentDescription = null, tint = Color.White)
+                                            Spacer(Modifier.width(12.dp))
+                                            Column {
+                                                Text(peer.deviceName, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                                Text("${peer.ip}:${peer.port}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
                                             }
-                                            Text("Tap to Connect", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                                         }
+                                        Text("Connect", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -393,11 +492,17 @@ fun XMicScreen() {
                                 onValueChange = { manualIp = it },
                                 label = { Text("PC IP Address") },
                                 singleLine = true,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = Color.White,
+                                    unfocusedTextColor = Color.White,
+                                    focusedBorderColor = Color(0xFF4F8BFF),
+                                    unfocusedBorderColor = Color.White.copy(alpha = 0.25f)
+                                ),
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 OutlinedTextField(
@@ -405,26 +510,32 @@ fun XMicScreen() {
                                     onValueChange = { manualPort = it },
                                     label = { Text("Port") },
                                     singleLine = true,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White,
+                                        focusedBorderColor = Color(0xFF4F8BFF),
+                                        unfocusedBorderColor = Color.White.copy(alpha = 0.25f)
+                                    ),
                                     modifier = Modifier.weight(1f)
                                 )
-                                FilterChip(
+                                GlassPill(
                                     selected = !useTcpForManual,
                                     onClick = { useTcpForManual = false },
-                                    label = { Text("UDP (Fast)") }
+                                    label = "UDP"
                                 )
-                                FilterChip(
+                                GlassPill(
                                     selected = useTcpForManual,
                                     onClick = { useTcpForManual = true },
-                                    label = { Text("TCP") }
+                                    label = "TCP"
                                 )
                             }
                         }
 
                         ConnectionTab.USB -> {
                             Text(
-                                text = "1. Enable USB Debugging on your phone.\n2. Run on PC: adb forward tcp:5155 tcp:5155\n3. Tap Start Mic below, then connect PC Receiver to 127.0.0.1.",
+                                text = "Plug in USB with USB Debugging enabled, select USB (ADB) on X Mic PC, and tap Start Mic.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = Color(0xFF94A3B8)
                             )
                         }
                     }
@@ -455,9 +566,9 @@ fun XMicScreen() {
                             }
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (micState.isStreaming) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                            containerColor = if (micState.isStreaming) Color(0xFFEF4444) else Color(0xFF4F8BFF)
                         ),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
@@ -474,6 +585,26 @@ fun XMicScreen() {
                     }
                 }
             }
+
+            // Developer Credits Footer
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "Developed by Xyous • Open Source (MIT)",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White.copy(alpha = 0.8f)
+                )
+                Text(
+                    text = "IG: @dwv4.life  •  Discord: @xyous",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFF38BDF8)
+                )
+            }
         }
     }
 }
@@ -481,13 +612,14 @@ fun XMicScreen() {
 @Composable
 private fun StatusBadge(isStreaming: Boolean, isMuted: Boolean) {
     val (label, color) = when {
-        !isStreaming -> "OFFLINE" to MaterialTheme.colorScheme.surfaceVariant
-        isMuted -> "MUTED" to MaterialTheme.colorScheme.error
-        else -> "LIVE" to MaterialTheme.colorScheme.secondary
+        !isStreaming -> "OFFLINE" to Color.White.copy(alpha = 0.14f)
+        isMuted -> "MUTED" to Color(0xFFEF4444)
+        else -> "LIVE" to Color(0xFF22C55E)
     }
     Surface(
         color = color,
-        shape = RoundedCornerShape(50)
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
     ) {
         Text(
             text = label,
@@ -518,15 +650,15 @@ private fun VoiceLevelMeter(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(18.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(Color(0xFF21262D))
+                .height(16.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color.White.copy(alpha = 0.10f))
+                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
         ) {
             drawRect(
                 color = barColor,
                 size = Size(width = size.width * normLevel, height = size.height)
             )
-            // Sensitivity threshold marker
             val markerX = size.width * normThreshold
             drawLine(
                 color = Color.White,
@@ -542,7 +674,7 @@ private fun VoiceLevelMeter(
             Text(
                 text = "Input: ${levelDb.roundToInt()} dB",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = Color(0xFF94A3B8)
             )
             Text(
                 text = if (isMuted) "Muted" else if (gateOpen) "Gate Open (Sending)" else "Gate Closed (Silenced)",

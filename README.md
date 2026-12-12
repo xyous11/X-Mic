@@ -75,6 +75,7 @@ cd android
 
 ---
 
-## License
+## Developer & License
 
-MIT — see [LICENSE](LICENSE).
+- **Developer:** **Xyous** (Instagram: `@dwv4.life` • Discord: `@xyous`)
+- **License:** MIT — see [LICENSE](LICENSE).
