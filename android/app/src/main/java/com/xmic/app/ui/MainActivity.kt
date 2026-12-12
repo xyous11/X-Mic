@@ -79,6 +79,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -144,9 +145,8 @@ private fun LiquidGlassPanel(
 
     Box(
         modifier = modifier
-            .shadow(28.dp, RoundedCornerShape(cornerRadius.dp), ambientColor = Color.Black, spotColor = Color.Black)
             .clip(RoundedCornerShape(cornerRadius.dp))
-            .background(Color(0x66060911))
+            .background(Color(0x990A0F1A))
             .background(fill)
             .border(1.dp, rim, RoundedCornerShape(cornerRadius.dp))
     ) {
@@ -205,8 +205,10 @@ private fun PowerToggleGlassButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .scale(scale)
-            .shadow(if (simpleDesign) 0.dp else 18.dp, RoundedCornerShape(18.dp), ambientColor = topColor, spotColor = topColor)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(RoundedCornerShape(18.dp))
             .background(Brush.verticalGradient(listOf(topColor, botColor)))
             .border(1.dp, rimColor, RoundedCornerShape(18.dp))
@@ -243,9 +245,10 @@ private fun ElasticToggle(
         animationSpec = tween(if (reduceMotion) 0 else 280),
         label = "trackColor"
     )
-    val knobOffset by animateDpAsState(
-        targetValue = if (checked) 22.dp else 2.dp,
-        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
+    val density = LocalDensity.current
+    val knobOffsetPx by animateFloatAsState(
+        targetValue = with(density) { (if (checked) 22.dp else 2.dp).toPx() },
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
         label = "knobOffset"
     )
 
@@ -262,9 +265,8 @@ private fun ElasticToggle(
     ) {
         Box(
             modifier = Modifier
-                .offset(x = knobOffset)
+                .graphicsLayer { translationX = knobOffsetPx }
                 .size(27.dp)
-                .shadow(6.dp, CircleShape)
                 .clip(CircleShape)
                 .background(Color.White)
         )
@@ -412,40 +414,16 @@ fun XMicScreen() {
             )
         }
 
-        // Sliding Main & Settings Panels
-        val slideDur = if (reduceMotion) 0 else 460
-        val fadeDur = if (reduceMotion) 0 else 260
+        // Sliding Main & Settings Panels — GPU-only graphicsLayer (zero layout/recomposition per frame!)
+        val density = LocalDensity.current
+        val slideOffsetPx = with(density) { 80.dp.toPx() }
+        val slideDur = if (reduceMotion) 0 else 360
+        val fadeDur = if (reduceMotion) 0 else 240
 
-        val mainSlideX by animateDpAsState(
-            targetValue = if (settingsOpen) (-90).dp else 0.dp,
-            animationSpec = tween(slideDur, easing = FastOutSlowInEasing),
-            label = "mainX"
-        )
-        val mainScale by animateFloatAsState(
-            targetValue = if (settingsOpen && !reduceMotion) 0.94f else 1f,
-            animationSpec = tween(slideDur, easing = FastOutSlowInEasing),
-            label = "mainScale"
-        )
-        val mainAlpha by animateFloatAsState(
-            targetValue = if (settingsOpen) 0f else 1f,
-            animationSpec = tween(fadeDur),
-            label = "mainAlpha"
-        )
-
-        val settingsSlideX by animateDpAsState(
-            targetValue = if (settingsOpen) 0.dp else 90.dp,
-            animationSpec = tween(slideDur, easing = FastOutSlowInEasing),
-            label = "settingsX"
-        )
-        val settingsScale by animateFloatAsState(
-            targetValue = if (settingsOpen || reduceMotion) 1f else 0.94f,
-            animationSpec = tween(slideDur, easing = FastOutSlowInEasing),
-            label = "settingsScale"
-        )
-        val settingsAlpha by animateFloatAsState(
+        val progress by animateFloatAsState(
             targetValue = if (settingsOpen) 1f else 0f,
-            animationSpec = tween(fadeDur),
-            label = "settingsAlpha"
+            animationSpec = tween(slideDur, easing = FastOutSlowInEasing),
+            label = "panelProgress"
         )
 
         Box(
@@ -455,15 +433,19 @@ fun XMicScreen() {
             contentAlignment = Alignment.Center
         ) {
             // MAIN CONTROLS PANEL
-            if (mainAlpha > 0.01f) {
+            if (progress < 0.99f) {
                 LiquidGlassPanel(
                     simpleDesign = simpleDesign,
                     glowAccent = glowColor,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset(x = mainSlideX)
-                        .scale(mainScale)
-                        .alpha(mainAlpha)
+                        .graphicsLayer {
+                            translationX = -slideOffsetPx * progress
+                            val s = 1f - 0.06f * progress
+                            scaleX = s
+                            scaleY = s
+                            alpha = (1f - progress * 1.15f).coerceIn(0f, 1f)
+                        }
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -641,15 +623,19 @@ fun XMicScreen() {
             }
 
             // SETTINGS PANEL
-            if (settingsAlpha > 0.01f) {
+            if (progress > 0.01f) {
                 LiquidGlassPanel(
                     simpleDesign = simpleDesign,
                     glowAccent = glowColor,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset(x = settingsSlideX)
-                        .scale(settingsScale)
-                        .alpha(settingsAlpha)
+                        .graphicsLayer {
+                            translationX = slideOffsetPx * (1f - progress)
+                            val s = 0.94f + 0.06f * progress
+                            scaleX = s
+                            scaleY = s
+                            alpha = ((progress - 0.05f) * 1.15f).coerceIn(0f, 1f)
+                        }
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -681,7 +667,7 @@ fun XMicScreen() {
                                 letterSpacing = 1.6.sp
                             )
                         }
-                        Text("X Mic v1.5.0", color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp)
+                        Text("X Mic v1.5.1", color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp)
                     }
 
                     Spacer(Modifier.height(14.dp))
@@ -806,10 +792,8 @@ fun XMicScreen() {
                 .navigationBarsPadding()
                 .padding(end = 24.dp, bottom = 24.dp)
                 .size(58.dp)
-                .shadow(if (simpleDesign) 0.dp else 20.dp, CircleShape)
                 .clip(CircleShape)
-                .background(if (simpleDesign) Color(0xFF121620) else Color(0x66060911))
-                .background(if (simpleDesign) Color.Transparent else Color(0x28FFFFFF))
+                .background(if (simpleDesign) Color(0xFF121620) else Color(0xAA0A0F1A))
                 .border(1.dp, if (simpleDesign) Color(0xFF2A3142) else Color(0x52FFFFFF), CircleShape)
                 .clickable { settingsOpen = !settingsOpen },
             contentAlignment = Alignment.Center
@@ -820,7 +804,7 @@ fun XMicScreen() {
                 tint = Color.White,
                 modifier = Modifier
                     .size(26.dp)
-                    .rotate(fabRotation)
+                    .graphicsLayer { rotationZ = fabRotation }
             )
         }
     }
