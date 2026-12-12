@@ -1,5 +1,5 @@
 #define MyAppName "X Mic"
-#define MyAppVersion "1.4.0"
+#define MyAppVersion "1.5.0"
 #define MyAppPublisher "Xyous (IG: @dwv4.life | Discord: @xyous)"
 #define MyAppURL "https://github.com/xyous11/X-Mic"
 #define MyAppExeName "XMic.Receiver.exe"
@@ -16,7 +16,7 @@ DirExistsWarning=no
 DefaultGroupName={#MyAppName}
 LicenseFile=..\..\LICENSE
 OutputDir=..\..\dist\windows-setup
-OutputBaseFilename=XMic-Setup-v1.4.0
+OutputBaseFilename=XMic-Setup-v1.5.0
 SetupIconFile=..\XMic.Receiver\Assets\xmic.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma

@@ -75,9 +75,9 @@ public sealed class VoiceIsolationProcessor : IDisposable
 
                     if (useVadGate)
                     {
-                        if (vad >= 0.62f)
+                        if (vad >= 0.58f)
                         {
-                            _vadHoldFrames = 18; // ~180ms hold so words never clip
+                            _vadHoldFrames = 14; // ~140ms hold so consonants/words stay natural
                         }
                         else if (_vadHoldFrames > 0)
                         {
@@ -86,7 +86,7 @@ public sealed class VoiceIsolationProcessor : IDisposable
                     }
 
                     float targetEnv = (!useVadGate || _vadHoldFrames > 0) ? 1.0f : 0.0f;
-                    float coeff = targetEnv > _vadEnvelope ? 0.04f : 0.008f;
+                    float coeff = targetEnv > _vadEnvelope ? 0.12f : 0.01f;
 
                     for (int j = 0; j < FrameSize; j++)
                     {

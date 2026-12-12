@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.io.OutputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -120,13 +121,14 @@ class MicStreamService : Service() {
         }
 
         streamJob = serviceScope.launch {
+            val controlJob = launch { listenControlSync() }
             val sampleRate = SAMPLE_RATE
-            val frameSamples = sampleRate / 50 // 20 ms = 960 samples
+            val frameSamples = sampleRate / 100 // 10 ms = 480 samples (matches RNNoise frame size for min latency)
             val minBufBytes = AudioRecord.getMinBufferSize(
                 sampleRate,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT
-            ).coerceAtLeast(frameSamples * 2 * 4)
+            ).coerceAtLeast(frameSamples * 2 * 2)
 
             val recorder = AudioRecord(
                 MediaRecorder.AudioSource.MIC,
@@ -202,7 +204,7 @@ class MicStreamService : Service() {
                                 tcpOut.write(frame, 0, totalBytes)
                             }
 
-                            if (sequence % 3 == 0) {
+                            if (sequence % 6 == 0) {
                                 _telemetry.value = MicTelemetry(levelDb = res.levelDb, gateOpen = res.gateOpen)
                             }
                         }
@@ -219,11 +221,46 @@ class MicStreamService : Service() {
                     }
                 }
             } finally {
+                controlJob.cancel()
                 runCatching { recorder.stop() }
                 recorder.release()
                 _telemetry.value = MicTelemetry()
                 _state.value = _state.value.copy(isStreaming = false, statusText = "Ready")
             }
+        }
+    }
+
+    private suspend fun listenControlSync() {
+        var socket: DatagramSocket? = null
+        try {
+            socket = DatagramSocket(XMicProtocol.CONTROL_PORT).apply { soTimeout = 1000 }
+            val buf = ByteArray(1024)
+            val packet = DatagramPacket(buf, buf.size)
+            while (true) {
+                try {
+                    socket.receive(packet)
+                    val obj = JSONObject(String(packet.data, 0, packet.length, Charsets.UTF_8))
+                    if (obj.optString("type") == "control") {
+                        if (obj.has("sensitivityPct")) {
+                            val pct = obj.optDouble("sensitivityPct", 85.0).toFloat().coerceIn(0f, 100f)
+                            setSensitivityDb(-(pct / 100f) * 60f, syncRemote = false)
+                        }
+                        if (obj.has("mode")) {
+                            val prof = runCatching { VoiceProfile.valueOf(obj.optString("mode")) }.getOrNull()
+                            if (prof != null) setProfile(prof, syncRemote = false)
+                        }
+                        if (obj.has("muted")) {
+                            setMuted(obj.optBoolean("muted"), syncRemote = false)
+                        }
+                    }
+                } catch (_: java.net.SocketTimeoutException) {
+                    // Continue loop
+                }
+            }
+        } catch (_: Exception) {
+            // Port busy or cancelled
+        } finally {
+            runCatching { socket?.close() }
         }
     }
 
@@ -319,9 +356,10 @@ class MicStreamService : Service() {
         private val _telemetry = MutableStateFlow(MicTelemetry())
         val telemetry: StateFlow<MicTelemetry> = _telemetry
 
-        fun setSensitivityDb(db: Float) {
+        fun setSensitivityDb(db: Float, syncRemote: Boolean = true) {
             processor.sensitivityThresholdDb = db
             _state.value = _state.value.copy(sensitivityDb = db)
+            if (syncRemote) sendControlToPc()
         }
 
         fun setGain(gain: Float) {
@@ -329,14 +367,37 @@ class MicStreamService : Service() {
             _state.value = _state.value.copy(gain = gain)
         }
 
-        fun setMuted(muted: Boolean) {
+        fun setMuted(muted: Boolean, syncRemote: Boolean = true) {
             processor.isMuted = muted
             _state.value = _state.value.copy(isMuted = muted)
+            if (syncRemote) sendControlToPc()
         }
 
-        fun setProfile(profile: VoiceProfile) {
+        fun setProfile(profile: VoiceProfile, syncRemote: Boolean = true) {
             processor.profile = profile
             _state.value = _state.value.copy(profile = profile)
+            if (syncRemote) sendControlToPc()
+        }
+
+        private fun sendControlToPc() {
+            val ip = _state.value.targetIp
+            if (ip.isBlank() || ip == "127.0.0.1") return
+            val s = _state.value
+            val pct = ((-s.sensitivityDb) / 60f * 100f).coerceIn(0f, 100f).toInt()
+            val payload = JSONObject().apply {
+                put("type", "control")
+                put("sensitivityPct", pct)
+                put("mode", s.profile.name)
+                put("muted", s.isMuted)
+            }.toString().toByteArray(Charsets.UTF_8)
+
+            Thread {
+                runCatching {
+                    DatagramSocket().use { sock ->
+                        sock.send(DatagramPacket(payload, payload.size, InetAddress.getByName(ip), XMicProtocol.CONTROL_PORT))
+                    }
+                }
+            }.start()
         }
     }
 }

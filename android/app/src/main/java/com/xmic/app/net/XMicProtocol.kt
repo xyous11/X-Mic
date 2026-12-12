@@ -10,6 +10,7 @@ import java.nio.ByteOrder
 object XMicProtocol {
     const val DEFAULT_STREAM_PORT = 5155
     const val DISCOVERY_PORT = 5156
+    const val CONTROL_PORT = 5157
     const val HEADER_SIZE = 16
     const val PROTOCOL_VERSION: Byte = 1
 

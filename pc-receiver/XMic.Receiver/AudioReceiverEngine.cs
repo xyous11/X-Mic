@@ -3,6 +3,7 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.Json;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 
@@ -30,6 +31,7 @@ public sealed class AudioReceiverEngine : IDisposable
     private bool _playbackStarted;
 
     private readonly VoiceIsolationProcessor _voiceAi = new();
+    private IPAddress? _connectedPeerIp;
     public volatile bool LocalMute;
     public volatile float OutputGain = 1.0f;
     public NoiseMode NoiseMode
@@ -43,6 +45,7 @@ public sealed class AudioReceiverEngine : IDisposable
     public event Action<string>? StatusChanged;
     public event Action<float, bool, bool, uint>? TelemetryUpdated;
     public event Action<bool>? RunningChanged;
+    public event Action<double?, string?, bool?>? ControlSynced;
 
     public static List<AudioDeviceItem> GetOutputDevices()
     {
@@ -78,18 +81,19 @@ public sealed class AudioReceiverEngine : IDisposable
         using var enumerator = new MMDeviceEnumerator();
         var mmDevice = enumerator.GetDevice(deviceId);
 
-        _waveOut = new WasapiOut(mmDevice, AudioClientShareMode.Shared, useEventSync: true, latency: 60);
-        var targetFormat = _waveOut is WasapiOut ? new WaveFormat(48000, 16, 1) : new WaveFormat(48000, 16, 1);
+        _waveOut = new WasapiOut(mmDevice, AudioClientShareMode.Shared, useEventSync: true, latency: 25);
+        var targetFormat = new WaveFormat(48000, 16, 1);
         _buffer = new BufferedWaveProvider(targetFormat)
         {
             DiscardOnBufferOverflow = true,
-            BufferDuration = TimeSpan.FromMilliseconds(400)
+            BufferDuration = TimeSpan.FromMilliseconds(120)
         };
 
         _waveOut.Init(_buffer);
 
         RunningChanged?.Invoke(true);
         _ = RunDiscoveryBeaconAsync(Environment.MachineName, port, ct);
+        _ = RunControlListenerAsync(ct);
 
         _ = Task.Run(async () =>
         {
@@ -204,7 +208,10 @@ public sealed class AudioReceiverEngine : IDisposable
                     continue;
 
                 if (!_hasReceivedUdp)
+                {
+                    _connectedPeerIp = result.RemoteEndPoint.Address;
                     StatusChanged?.Invoke($"Connected via Wi-Fi ({result.RemoteEndPoint.Address})");
+                }
 
                 _lastUdpSeq = frame.Sequence;
                 _hasReceivedUdp = true;
@@ -225,6 +232,8 @@ public sealed class AudioReceiverEngine : IDisposable
             {
                 using TcpClient client = await listener.AcceptTcpClientAsync(ct);
                 client.NoDelay = true;
+                if (client.Client.RemoteEndPoint is IPEndPoint ep)
+                    _connectedPeerIp = ep.Address;
                 StatusChanged?.Invoke($"Connected TCP ({client.Client.RemoteEndPoint})");
                 await ReadTcpStreamAsync(client.GetStream(), buffer, ct);
                 StatusChanged?.Invoke($"Disconnected — listening TCP :{port}...");
@@ -289,6 +298,12 @@ public sealed class AudioReceiverEngine : IDisposable
 
     private void HandleFrame(XMicFrame frame, BufferedWaveProvider buffer)
     {
+        // Keep latency tight: if Wi-Fi bursts pile up > 70 ms in buffer, flush stale audio
+        if (buffer.BufferedDuration > TimeSpan.FromMilliseconds(70))
+        {
+            buffer.ClearBuffer();
+        }
+
         bool effectivelyMuted = LocalMute || frame.IsMuted;
         if (!effectivelyMuted)
         {
@@ -302,7 +317,7 @@ public sealed class AudioReceiverEngine : IDisposable
             buffer.AddSamples(silence, 0, silence.Length);
         }
 
-        if (!_playbackStarted && buffer.BufferedDuration >= TimeSpan.FromMilliseconds(60))
+        if (!_playbackStarted && buffer.BufferedDuration >= TimeSpan.FromMilliseconds(20))
         {
             _waveOut?.Play();
             _playbackStarted = true;
@@ -310,6 +325,65 @@ public sealed class AudioReceiverEngine : IDisposable
 
         bool voiceDetected = !effectivelyMuted && (frame.GateOpen || _voiceAi.LastVadProbability >= 0.55f);
         TelemetryUpdated?.Invoke(frame.LevelDb, voiceDetected, effectivelyMuted, frame.Sequence);
+    }
+
+    public void SendControlSync(double sensitivityPct, NoiseMode mode, bool muted)
+    {
+        var ip = _connectedPeerIp;
+        if (ip == null) return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                string profile = mode switch
+                {
+                    NoiseMode.Studio => "STUDIO_CLEAN",
+                    NoiseMode.Noisy => "NOISY_ROOM",
+                    _ => "RAW"
+                };
+                string json = JsonSerializer.Serialize(new
+                {
+                    type = "control",
+                    sensitivityPct = Math.Round(sensitivityPct),
+                    mode = profile,
+                    muted
+                });
+                byte[] bytes = Encoding.UTF8.GetBytes(json);
+                using var udp = new UdpClient();
+                await udp.SendAsync(bytes, bytes.Length, new IPEndPoint(ip, XMicProtocol.ControlPort));
+            }
+            catch
+            {
+                // Ignore transient network errors
+            }
+        });
+    }
+
+    private async Task RunControlListenerAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var udp = new UdpClient(XMicProtocol.ControlPort);
+            while (!ct.IsCancellationRequested)
+            {
+                var res = await udp.ReceiveAsync(ct);
+                _connectedPeerIp ??= res.RemoteEndPoint.Address;
+                string msg = Encoding.UTF8.GetString(res.Buffer);
+                using var doc = JsonDocument.Parse(msg);
+                var root = doc.RootElement;
+                if (root.TryGetProperty("type", out var t) && t.GetString() == "control")
+                {
+                    double? pct = root.TryGetProperty("sensitivityPct", out var pEl) ? pEl.GetDouble() : null;
+                    string? mode = root.TryGetProperty("mode", out var mEl) ? mEl.GetString() : null;
+                    bool? muted = root.TryGetProperty("muted", out var muEl) ? muEl.GetBoolean() : null;
+                    ControlSynced?.Invoke(pct, mode, muted);
+                }
+            }
+        }
+        catch
+        {
+            // Port busy or cancelled
+        }
     }
 
     public void Dispose()

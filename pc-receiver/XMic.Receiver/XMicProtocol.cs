@@ -17,6 +17,7 @@ public static class XMicProtocol
 {
     public const int DefaultStreamPort = 5155;
     public const int DiscoveryPort = 5156;
+    public const int ControlPort = 5157;
     public const int HeaderSize = 16;
     public const byte ProtocolVersion = 1;
 

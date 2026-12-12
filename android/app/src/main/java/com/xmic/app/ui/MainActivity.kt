@@ -293,9 +293,7 @@ fun XMicScreen() {
     var manualIp by remember { mutableStateOf("192.168.1.100") }
     var manualPort by remember { mutableStateOf(XMicProtocol.DEFAULT_STREAM_PORT.toString()) }
 
-    var sliderPct by remember {
-        mutableFloatStateOf(((-micState.sensitivityDb) / 60f * 100f).coerceIn(0f, 100f))
-    }
+    val sliderPct = ((-micState.sensitivityDb) / 60f * 100f).coerceIn(0f, 100f)
 
     var hasMicPermission by remember {
         mutableStateOf(
@@ -626,7 +624,6 @@ fun XMicScreen() {
                         muted = micState.isMuted,
                         simpleDesign = simpleDesign,
                         onPctChange = { newPct ->
-                            sliderPct = newPct
                             val dbThreshold = -(newPct / 100f) * 60f
                             MicStreamService.setSensitivityDb(dbThreshold)
                         }
@@ -684,7 +681,7 @@ fun XMicScreen() {
                                 letterSpacing = 1.6.sp
                             )
                         }
-                        Text("X Mic v1.4.0", color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp)
+                        Text("X Mic v1.5.0", color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp)
                     }
 
                     Spacer(Modifier.height(14.dp))

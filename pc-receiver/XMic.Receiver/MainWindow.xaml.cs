@@ -41,11 +41,30 @@ public partial class MainWindow : Window
         _engine.RunningChanged += running => Dispatcher.BeginInvoke(() => UpdateLiveState(running));
         _engine.TelemetryUpdated += (db, gateOpen, muted, seq) =>
         {
-            if (seq % 3 == 0)
+            if (seq % 6 == 0)
             {
                 Dispatcher.BeginInvoke(() => UpdateVu(db, gateOpen, muted));
             }
         };
+        _engine.ControlSynced += (pct, mode, muted) => Dispatcher.BeginInvoke(() =>
+        {
+            if (pct.HasValue)
+            {
+                _sliderPct = Math.Clamp(pct.Value, 0.0, 100.0);
+                UpdateSliderVisual(_sliderPct);
+                _engine.OutputGain = (float)Math.Clamp(_sliderPct / 65.0, 0.5, 2.0);
+            }
+            if (mode != null)
+            {
+                ToggleStudio.IsChecked = mode == "STUDIO_CLEAN";
+                ToggleNoisy.IsChecked = mode == "NOISY_ROOM";
+            }
+            if (muted.HasValue)
+            {
+                _engine.LocalMute = muted.Value;
+                UpdateMuteVisuals();
+            }
+        });
 
         Closed += (_, _) => _engine.Dispose();
     }
@@ -166,6 +185,7 @@ public partial class MainWindow : Window
             _engine.NoiseMode = NoiseMode.Noisy;
         else
             _engine.NoiseMode = NoiseMode.Off;
+        _engine.SendControlSync(_sliderPct, _engine.NoiseMode, _engine.LocalMute);
     }
 
     private void ToggleReduceMotion_Changed(object sender, RoutedEventArgs e)
@@ -213,6 +233,7 @@ public partial class MainWindow : Window
     {
         _engine.LocalMute = !_engine.LocalMute;
         UpdateMuteVisuals();
+        _engine.SendControlSync(_sliderPct, _engine.NoiseMode, _engine.LocalMute);
     }
 
     private void UpdateMuteVisuals()
@@ -309,7 +330,8 @@ public partial class MainWindow : Window
         double pct = Math.Clamp((x / w) * 100.0, 0.0, 100.0);
         _sliderPct = pct;
         UpdateSliderVisual(pct);
-        _engine.OutputGain = (float)Math.Clamp(pct / 65.0, 0.0, 2.5);
+        _engine.OutputGain = (float)Math.Clamp(pct / 65.0, 0.5, 2.0);
+        _engine.SendControlSync(_sliderPct, _engine.NoiseMode, _engine.LocalMute);
     }
 
     private void UpdateSliderVisual(double pct)
