@@ -381,7 +381,7 @@
                                 </Button>
                                 <TextBlock Text="SETTINGS" FontSize="11" FontWeight="Bold" Foreground="#C8FFFFFF" VerticalAlignment="Center"/>
                             </StackPanel>
-                            <TextBlock Text="X Mic v1.0" FontSize="11" FontWeight="SemiBold" Foreground="#99FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            <TextBlock Text="X Mic v1.4.0" FontSize="11" FontWeight="SemiBold" Foreground="#99FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                         </Grid>
 
                         <!-- Connection Mode Pills -->

@@ -684,7 +684,7 @@ fun XMicScreen() {
                                 letterSpacing = 1.6.sp
                             )
                         }
-                        Text("X Mic v1.0", color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp)
+                        Text("X Mic v1.4.0", color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp)
                     }
 
                     Spacer(Modifier.height(14.dp))
