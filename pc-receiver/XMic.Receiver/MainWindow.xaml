@@ -3,65 +3,118 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="X Mic"
         Icon="Assets/xmic.ico"
-        Width="440"
-        Height="610"
-        MinWidth="410"
-        MinHeight="570"
+        Width="490"
+        Height="680"
+        MinWidth="440"
+        MinHeight="620"
         WindowStartupLocation="CenterScreen"
-        Background="#CC070B14"
-        Foreground="{StaticResource TextPrimaryBrush}"
+        Background="#0B1420"
+        Foreground="White"
         FontFamily="Segoe UI">
 
     <Window.Resources>
-        <Style x:Key="LiquidGlassCard" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource GlassFillBrush}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource GlassBorderBrush}"/>
+        <!-- Reusable Liquid Glass Button -->
+        <Style x:Key="GlassBtn" TargetType="Button">
+            <Setter Property="Background" Value="#1EFFFFFF"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#36FFFFFF"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="26"/>
-            <Setter Property="Padding" Value="18"/>
-            <Setter Property="Margin" Value="0,0,0,14"/>
-            <Setter Property="Effect">
-                <Setter.Value>
-                    <DropShadowEffect Color="#000000" BlurRadius="24" ShadowDepth="6" Opacity="0.35"/>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="GlassPillButton" TargetType="Button">
-            <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
-            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
-            <Setter Property="BorderBrush" Value="#38FFFFFF"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="14,9"/>
-            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Padding" Value="16,13"/>
+            <Setter Property="FontSize" Value="14.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
             <Setter Property="RenderTransform">
-                <Setter.Value>
-                    <ScaleTransform ScaleX="1" ScaleY="1"/>
-                </Setter.Value>
+                <Setter.Value><ScaleTransform ScaleX="1" ScaleY="1"/></Setter.Value>
             </Setter>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="PillBorder"
+                        <Border x:Name="Bd"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="16"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                ClipToBounds="True">
+                            <Grid>
+                                <!-- Top specular glass shine -->
+                                <Border VerticalAlignment="Top" Height="20" CornerRadius="15,15,0,0" IsHitTestVisible="False">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="#45FFFFFF" Offset="0"/>
+                                            <GradientStop Color="#00FFFFFF" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                </Border>
+                                <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="PillBorder" Property="BorderBrush" Value="#75FFFFFF"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#66FFFFFF"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter Property="RenderTransform">
-                                    <Setter.Value>
-                                        <ScaleTransform ScaleX="0.96" ScaleY="0.96"/>
-                                    </Setter.Value>
+                                    <Setter.Value><ScaleTransform ScaleX="0.95" ScaleY="0.95"/></Setter.Value>
                                 </Setter>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Elastic iOS Liquid Glass Toggle -->
+        <Style x:Key="ElasticToggle" TargetType="CheckBox">
+            <Setter Property="Width" Value="51"/>
+            <Setter Property="Height" Value="31"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid>
+                            <Border x:Name="Track" CornerRadius="15.5" Background="#5C787880"/>
+                            <Ellipse x:Name="Knob"
+                                     Width="27" Height="27"
+                                     HorizontalAlignment="Left"
+                                     VerticalAlignment="Center"
+                                     Margin="2,0,0,0"
+                                     Fill="White">
+                                <Ellipse.Effect>
+                                    <DropShadowEffect Color="#000000" BlurRadius="8" ShadowDepth="2" Opacity="0.28"/>
+                                </Ellipse.Effect>
+                                <Ellipse.RenderTransform>
+                                    <TranslateTransform x:Name="KnobX" X="0"/>
+                                </Ellipse.RenderTransform>
+                            </Ellipse>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="#34C759"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="KnobX" Storyboard.TargetProperty="X"
+                                                             To="20" Duration="0:0:0.38">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <BackEase EasingMode="EaseOut" Amplitude="0.45"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="KnobX" Storyboard.TargetProperty="X"
+                                                             To="0" Duration="0:0:0.32">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <BackEase EasingMode="EaseOut" Amplitude="0.35"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -70,212 +123,307 @@
         </Style>
     </Window.Resources>
 
-    <Grid>
-        <!-- Ambient Moving Liquid Glass Orbs -->
-        <Canvas IsHitTestVisible="False" ClipToBounds="True">
-            <Canvas.Effect>
-                <BlurEffect Radius="65"/>
-            </Canvas.Effect>
-            <Ellipse x:Name="Orb1" Width="260" Height="260" Canvas.Left="-40" Canvas.Top="-40">
-                <Ellipse.Fill>
-                    <RadialGradientBrush>
-                        <GradientStop Color="#664F8BFF" Offset="0"/>
-                        <GradientStop Color="#004F8BFF" Offset="1"/>
-                    </RadialGradientBrush>
-                </Ellipse.Fill>
-                <Ellipse.Triggers>
-                    <EventTrigger RoutedEvent="Loaded">
-                        <BeginStoryboard>
-                            <Storyboard RepeatBehavior="Forever" AutoReverse="True">
-                                <DoubleAnimation Storyboard.TargetProperty="(Canvas.Left)" From="-40" To="90" Duration="0:0:7">
-                                    <DoubleAnimation.EasingFunction><SineEase EasingMode="EaseInOut"/></DoubleAnimation.EasingFunction>
-                                </DoubleAnimation>
-                                <DoubleAnimation Storyboard.TargetProperty="(Canvas.Top)" From="-40" To="40" Duration="0:0:5">
-                                    <DoubleAnimation.EasingFunction><SineEase EasingMode="EaseInOut"/></DoubleAnimation.EasingFunction>
-                                </DoubleAnimation>
-                            </Storyboard>
-                        </BeginStoryboard>
-                    </EventTrigger>
-                </Ellipse.Triggers>
-            </Ellipse>
-            <Ellipse x:Name="Orb2" Width="280" Height="280" Canvas.Left="190" Canvas.Top="320">
-                <Ellipse.Fill>
-                    <RadialGradientBrush>
-                        <GradientStop Color="#5538BDF8" Offset="0"/>
-                        <GradientStop Color="#0038BDF8" Offset="1"/>
-                    </RadialGradientBrush>
-                </Ellipse.Fill>
-                <Ellipse.Triggers>
-                    <EventTrigger RoutedEvent="Loaded">
-                        <BeginStoryboard>
-                            <Storyboard RepeatBehavior="Forever" AutoReverse="True">
-                                <DoubleAnimation Storyboard.TargetProperty="(Canvas.Left)" From="190" To="70" Duration="0:0:8">
-                                    <DoubleAnimation.EasingFunction><SineEase EasingMode="EaseInOut"/></DoubleAnimation.EasingFunction>
-                                </DoubleAnimation>
-                                <DoubleAnimation Storyboard.TargetProperty="(Canvas.Top)" From="320" To="220" Duration="0:0:6">
-                                    <DoubleAnimation.EasingFunction><SineEase EasingMode="EaseInOut"/></DoubleAnimation.EasingFunction>
-                                </DoubleAnimation>
-                            </Storyboard>
-                        </BeginStoryboard>
-                    </EventTrigger>
-                </Ellipse.Triggers>
-            </Ellipse>
-        </Canvas>
+    <Grid x:Name="RootGrid">
+        <!-- 1. Atmospheric Background + Vignette -->
+        <Grid x:Name="BackdropLayer">
+            <Image x:Name="BgImage" Source="Assets/bg_glass.jpg" Stretch="UniformToFill"/>
+            <Border x:Name="DarkOverlay" Background="#28040E24"/>
+        </Grid>
 
-        <StackPanel Margin="20,18,20,16">
-            <!-- Header -->
-            <Grid Margin="0,0,0,16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+        <!-- FPS Performance Overlay -->
+        <TextBlock x:Name="FpsText"
+                   Text="60 FPS"
+                   HorizontalAlignment="Right"
+                   VerticalAlignment="Top"
+                   Margin="0,14,16,0"
+                   FontSize="10"
+                   FontWeight="Bold"
+                   Foreground="#88FFFFFF"
+                   IsHitTestVisible="False"/>
+
+        <!-- Top-Left Floating Mini Glass Pill -->
+        <Border x:Name="MiniPill"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Margin="24,24,0,0"
+                CornerRadius="22"
+                BorderBrush="#40FFFFFF"
+                BorderThickness="1"
+                Padding="16,11">
+            <Border.Background>
+                <SolidColorBrush Color="#24FFFFFF"/>
+            </Border.Background>
+            <Border.Effect>
+                <DropShadowEffect Color="#000000" BlurRadius="20" ShadowDepth="4" Opacity="0.28"/>
+            </Border.Effect>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#94A3B8" Margin="0,0,10,0">
+                    <Ellipse.RenderTransformOrigin>0.5,0.5</Ellipse.RenderTransformOrigin>
+                    <Ellipse.RenderTransform>
+                        <ScaleTransform x:Name="DotScale" ScaleX="1" ScaleY="1"/>
+                    </Ellipse.RenderTransform>
+                </Ellipse>
+                <TextBlock x:Name="StatusText" Text="System ready" FontSize="12.5" FontWeight="Bold" Foreground="White"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Center Sliding Panels Container -->
+        <Grid VerticalAlignment="Center" HorizontalAlignment="Center" Width="400">
+            <!-- MAIN CONTROLS PANEL -->
+            <Border x:Name="MainPanel"
+                    CornerRadius="28"
+                    BorderBrush="{StaticResource GlassRimBrush}"
+                    BorderThickness="1"
+                    Padding="24,22"
+                    RenderTransformOrigin="0.5,0.5">
+                <Border.Background>
+                    <SolidColorBrush Color="#22101A2B"/>
+                </Border.Background>
+                <Border.Effect>
+                    <DropShadowEffect Color="#000000" BlurRadius="34" ShadowDepth="10" Opacity="0.45"/>
+                </Border.Effect>
+                <Border.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="MainPanelScale" ScaleX="1" ScaleY="1"/>
+                        <TranslateTransform x:Name="MainPanelX" X="0"/>
+                    </TransformGroup>
+                </Border.RenderTransform>
+
                 <StackPanel>
-                    <TextBlock Text="X Mic" FontSize="26" FontWeight="Bold" Foreground="White"/>
-                    <TextBlock x:Name="StatusText" Text="Ready" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0"/>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border x:Name="DriverReadyPill" Visibility="Collapsed" Background="#2222C55E" BorderBrush="#5522C55E" BorderThickness="1" CornerRadius="14" Padding="10,5" Margin="0,0,8,0">
-                        <TextBlock Text="MIC DRIVER READY" FontSize="10" FontWeight="Bold" Foreground="#4ADE80"/>
-                    </Border>
-                    <Border x:Name="StatusBadge" Background="{StaticResource SurfaceBrush}" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="14" Padding="12,5">
-                        <TextBlock x:Name="StatusBadgeText" Text="OFFLINE" FontSize="11" FontWeight="Bold" Foreground="White"/>
-                    </Border>
-                </StackPanel>
-            </Grid>
-
-            <!-- Liquid Glass Mute Orb + Live VU Meter -->
-            <Border Style="{StaticResource LiquidGlassCard}">
-                <StackPanel>
-                    <Grid Width="116" Height="116" HorizontalAlignment="Center" Margin="0,2,0,10">
-                        <!-- Animated Pulse Halo -->
-                        <Ellipse x:Name="MutePulseRing"
-                                 Width="112" Height="112"
-                                 Stroke="#554F8BFF"
-                                 StrokeThickness="2"
-                                 Opacity="0"
-                                 RenderTransformOrigin="0.5,0.5">
-                            <Ellipse.RenderTransform>
-                                <ScaleTransform x:Name="PulseScale" ScaleX="1" ScaleY="1"/>
-                            </Ellipse.RenderTransform>
-                        </Ellipse>
-
-                        <Button x:Name="MuteButton"
-                                Width="96" Height="96"
-                                Click="MuteButton_Click"
-                                Cursor="Hand"
-                                BorderThickness="0"
-                                Background="#32FFFFFF"
-                                RenderTransformOrigin="0.5,0.5">
-                            <Button.RenderTransform>
-                                <ScaleTransform ScaleX="1" ScaleY="1"/>
-                            </Button.RenderTransform>
-                            <Button.Template>
-                                <ControlTemplate TargetType="Button">
-                                    <Grid>
-                                        <Ellipse Fill="{TemplateBinding Background}" Stroke="#88FFFFFF" StrokeThickness="1.5"/>
-                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Grid>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsPressed" Value="True">
-                                            <Setter Property="RenderTransform">
-                                                <Setter.Value><ScaleTransform ScaleX="0.93" ScaleY="0.93"/></Setter.Value>
-                                            </Setter>
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Button.Template>
-                            <TextBlock x:Name="MuteIconText" Text="MIC" FontSize="18" FontWeight="Bold" Foreground="White"/>
-                        </Button>
+                    <!-- Panel Header -->
+                    <Grid Margin="0,0,0,18">
+                        <TextBlock Text="X MIC · CONTROLS" FontSize="11" FontWeight="Bold" Foreground="#B3FFFFFF" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="DriverPillText" Text="Virtual Mic Ready" FontSize="11" FontWeight="SemiBold" Foreground="#CC7DFFB0" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     </Grid>
 
-                    <TextBlock x:Name="MuteLabelText"
-                               Text="MIC LIVE • Click to Mute"
-                               HorizontalAlignment="Center"
-                               FontWeight="SemiBold"
-                               FontSize="12"
-                               Margin="0,0,0,12"/>
-
-                    <Border Background="#18FFFFFF" BorderBrush="#2AFFFFFF" BorderThickness="1" CornerRadius="8" Height="14" ClipToBounds="True">
-                        <Border x:Name="LevelBar"
-                                HorizontalAlignment="Left"
-                                Width="0"
-                                Background="{StaticResource GreenBrush}"
-                                CornerRadius="8"/>
-                    </Border>
-
-                    <Grid Margin="0,6,0,0">
-                        <TextBlock x:Name="LevelDbText" Text="Input: -96 dB" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Left"/>
-                        <TextBlock x:Name="GateStateText" Text="Offline" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Right"/>
+                    <!-- Connect / Disconnect 1.2fr : 1fr -->
+                    <Grid Margin="0,0,0,18">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.2*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="1*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="BtnConnect" Grid.Column="0" Content="Connect" Style="{StaticResource GlassBtn}" Background="{StaticResource PrimaryGlassBrush}" BorderBrush="#8CA0BEFF" Click="BtnConnect_Click"/>
+                        <Button x:Name="BtnDisconnect" Grid.Column="2" Content="Disconnect" Style="{StaticResource GlassBtn}" Click="BtnDisconnect_Click"/>
                     </Grid>
+
+                    <!-- Studio Mode Row -->
+                    <Grid Margin="0,0,0,4" Height="54">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Studio mode" FontSize="14.5" FontWeight="SemiBold" Foreground="White"/>
+                            <TextBlock Text="Clean studio acoustics" FontSize="11.5" Foreground="#9EEEEEFF" Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <CheckBox x:Name="ToggleStudio" Style="{StaticResource ElasticToggle}" HorizontalAlignment="Right" VerticalAlignment="Center" IsChecked="True" Checked="ToggleStudio_Changed" Unchecked="ToggleStudio_Changed"/>
+                    </Grid>
+
+                    <Border Height="1" Background="#1AFFFFFF" Margin="0,2,0,2"/>
+
+                    <!-- Noisy Mode Row -->
+                    <Grid Margin="0,0,0,4" Height="54">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Noisy mode" FontSize="14.5" FontWeight="SemiBold" Foreground="White"/>
+                            <TextBlock Text="Enhance in loud places" FontSize="11.5" Foreground="#9EEEEEFF" Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <CheckBox x:Name="ToggleNoisy" Style="{StaticResource ElasticToggle}" HorizontalAlignment="Right" VerticalAlignment="Center" IsChecked="False" Checked="ToggleNoisy_Changed" Unchecked="ToggleNoisy_Changed"/>
+                    </Grid>
+
+                    <Border Height="1" Background="#1AFFFFFF" Margin="0,2,0,12"/>
+
+                    <!-- Mic Sensitivity / Gain Slider Header -->
+                    <Grid Margin="0,0,0,12">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Data="M9,2 A3,3 0 0,1 15,5 L15,12 A3,3 0 0,1 9,15 Z M5,11 A7,7 0 0,0 19,11 M12,18 L12,22"
+                                  Stroke="#CCFFFFFF" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Width="16" Height="16" Stretch="Uniform" Margin="0,0,8,0"/>
+                            <TextBlock Text="PC Gain / Level" FontSize="14.5" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button x:Name="MuteBtn" Width="32" Height="32" Cursor="Hand" Click="MuteBtn_Click" Margin="0,0,10,0">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="MuteBox" CornerRadius="10" Background="#1AFFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1">
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <TextBlock x:Name="MuteBtnText" Text="ON" FontSize="10" FontWeight="Bold" Foreground="White"/>
+                            </Button>
+                            <TextBlock x:Name="SliderValText" Text="85%" FontSize="13" FontWeight="Bold" Foreground="#E0FFFFFF" VerticalAlignment="Center" MinWidth="36" TextAlignment="Right"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Exact Glossy White Pill Slider -->
+                    <Grid x:Name="SliderTrackHost"
+                          Height="40"
+                          Cursor="Hand"
+                          MouseLeftButtonDown="Slider_MouseDown"
+                          MouseMove="Slider_MouseMove"
+                          MouseLeftButtonUp="Slider_MouseUp">
+                        <Border x:Name="SliderTrack" CornerRadius="20" Background="#4D000000" BorderBrush="#14FFFFFF" BorderThickness="1" ClipToBounds="True">
+                            <Grid>
+                                <!-- Glossy White Fill -->
+                                <Border x:Name="SliderFill"
+                                        HorizontalAlignment="Left"
+                                        Width="280"
+                                        CornerRadius="20"
+                                        Background="{StaticResource SliderWhiteFillBrush}">
+                                    <!-- Top Liquid Specular Shine -->
+                                    <Border VerticalAlignment="Top" Height="16" Margin="2,2,2,0" CornerRadius="16" IsHitTestVisible="False">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#F2FFFFFF" Offset="0"/>
+                                                <GradientStop Color="#4DFFFFFF" Offset="0.6"/>
+                                                <GradientStop Color="#00FFFFFF" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                </Border>
+                                <!-- Mic Icon inside Pill -->
+                                <Path x:Name="SliderMicIcon"
+                                      HorizontalAlignment="Left"
+                                      VerticalAlignment="Center"
+                                      Margin="14,0,0,0"
+                                      Data="M9,2 A3,3 0 0,1 15,5 L15,12 A3,3 0 0,1 9,15 Z M5,11 A7,7 0 0,0 19,11 M12,18 L12,22"
+                                      Stroke="#BF14141E" StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Width="16" Height="16" Stretch="Uniform" IsHitTestVisible="False"/>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- Thin Live Voice Meter -->
+                    <Border Background="#20FFFFFF" CornerRadius="3" Height="5" Margin="0,10,0,0" ClipToBounds="True">
+                        <Border x:Name="VuFill" HorizontalAlignment="Left" Width="0" CornerRadius="3" Background="#7DFFB0"/>
+                    </Border>
                 </StackPanel>
             </Border>
 
-            <!-- Only shown if Virtual Mic Driver is missing -->
-            <Border x:Name="NoVirtualMicBanner"
-                    Visibility="Collapsed"
-                    Style="{StaticResource LiquidGlassCard}"
-                    Background="#28F59E0B"
-                    BorderBrush="#77F59E0B">
-                <StackPanel>
-                    <TextBlock Text="Virtual Mic Driver Needed" FontWeight="Bold" Foreground="{StaticResource AmberBrush}" FontSize="13"/>
-                    <TextBlock Text="Install the virtual mic driver in 1 click (keeps your speakers untouched)."
-                               TextWrapping="Wrap"
-                               FontSize="11"
-                               Foreground="White"
-                               Margin="0,4,0,10"/>
-                    <Button x:Name="InstallDriverBtn"
-                            Content="Install Virtual Mic Driver (Silent)"
-                            Style="{StaticResource GlassPillButton}"
-                            Background="{StaticResource AmberBrush}"
-                            Foreground="Black"
-                            Click="InstallVbCable_Click"/>
-                </StackPanel>
-            </Border>
+            <!-- SLIDING SETTINGS PANEL -->
+            <Border x:Name="SettingsPanel"
+                    CornerRadius="28"
+                    BorderBrush="{StaticResource GlassRimBrush}"
+                    BorderThickness="1"
+                    Padding="24,22"
+                    Opacity="0"
+                    IsHitTestVisible="False"
+                    RenderTransformOrigin="0.5,0.5">
+                <Border.Background>
+                    <SolidColorBrush Color="#22101A2B"/>
+                </Border.Background>
+                <Border.Effect>
+                    <DropShadowEffect Color="#000000" BlurRadius="34" ShadowDepth="10" Opacity="0.45"/>
+                </Border.Effect>
+                <Border.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="SettingsPanelScale" ScaleX="0.94" ScaleY="0.94"/>
+                        <TranslateTransform x:Name="SettingsPanelX" X="90"/>
+                    </TransformGroup>
+                </Border.RenderTransform>
 
-            <!-- Connection Card -->
-            <Border Style="{StaticResource LiquidGlassCard}" Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="Connection" FontSize="14" FontWeight="Bold" Margin="0,0,0,10"/>
+                    <!-- Header with Circular Back Button -->
+                    <Grid Margin="0,0,0,18">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="BackBtn" Width="30" Height="30" Cursor="Hand" Click="BackBtn_Click" Margin="0,0,10,0">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border CornerRadius="15" Background="#20FFFFFF">
+                                            <Path Data="M19,12 L5,12 M12,19 L5,12 L12,5" Stroke="White" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="14" Height="14" Stretch="Uniform"/>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                            <TextBlock Text="SETTINGS" FontSize="11" FontWeight="Bold" Foreground="#B3FFFFFF" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <TextBlock Text="X Mic v1.0" FontSize="11" FontWeight="SemiBold" Foreground="#99FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
 
-                    <UniformGrid Columns="3" Margin="0,0,0,10">
-                        <Button x:Name="TabWifiUdp" Content="Wi-Fi Auto" Style="{StaticResource GlassPillButton}" Background="{StaticResource PrimaryBrush}" Margin="0,0,5,0" Click="TabWifiUdp_Click"/>
-                        <Button x:Name="TabWifiTcp" Content="Wi-Fi TCP" Style="{StaticResource GlassPillButton}" Margin="3,0,3,0" Click="TabWifiTcp_Click"/>
-                        <Button x:Name="TabUsb" Content="USB (ADB)" Style="{StaticResource GlassPillButton}" Margin="5,0,0,0" Click="TabUsb_Click"/>
+                    <!-- Connection Mode Pills -->
+                    <UniformGrid Columns="3" Margin="0,0,0,12">
+                        <Button x:Name="SegWifiUdp" Content="Wi-Fi Auto" Style="{StaticResource GlassBtn}" Padding="8,9" FontSize="12" Background="#BF6E9BFF" Margin="0,0,4,0" Click="SegWifiUdp_Click"/>
+                        <Button x:Name="SegWifiTcp" Content="Wi-Fi TCP" Style="{StaticResource GlassBtn}" Padding="8,9" FontSize="12" Margin="2,0,2,0" Click="SegWifiTcp_Click"/>
+                        <Button x:Name="SegUsb" Content="USB (ADB)" Style="{StaticResource GlassBtn}" Padding="8,9" FontSize="12" Margin="4,0,0,0" Click="SegUsb_Click"/>
                     </UniformGrid>
 
+                    <!-- Port Input -->
                     <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Port:" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,10,0"/>
-                        <TextBox x:Name="PortBox"
-                                 Grid.Column="1"
-                                 Text="5155"
-                                 Height="34"
-                                 VerticalContentAlignment="Center"
-                                 Padding="12,0"
-                                 Background="#1AFFFFFF"
-                                 Foreground="White"
-                                 BorderBrush="#35FFFFFF"
-                                 BorderThickness="1"/>
+                        <TextBlock Text="Receiver Port" FontSize="12.5" FontWeight="SemiBold" Foreground="#CCFFFFFF" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <TextBox x:Name="PortBox" Grid.Column="1" Text="5155" Height="34" VerticalContentAlignment="Center" Padding="12,0"
+                                 Background="#40000000" Foreground="White" BorderBrush="#2EFFFFFF" BorderThickness="1"/>
                     </Grid>
 
-                    <Button x:Name="StartStopButton"
-                            Height="46"
-                            Content="Start Receiver"
-                            Style="{StaticResource GlassPillButton}"
-                            Background="{StaticResource PrimaryBrush}"
-                            FontSize="14"
-                            Click="StartStopButton_Click"/>
+                    <Border Height="1" Background="#1AFFFFFF" Margin="0,0,0,4"/>
+
+                    <!-- Dark Appearance Row -->
+                    <Grid Height="50">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Dark appearance" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
+                            <TextBlock Text="Reduces glare" FontSize="11.5" Foreground="#9EEEEEFF"/>
+                        </StackPanel>
+                        <CheckBox x:Name="ToggleDark" Style="{StaticResource ElasticToggle}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="ToggleDark_Changed" Unchecked="ToggleDark_Changed"/>
+                    </Grid>
+
+                    <Border Height="1" Background="#1AFFFFFF" Margin="0,2,0,2"/>
+
+                    <!-- Show FPS Row -->
+                    <Grid Height="50">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Show FPS" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
+                            <TextBlock Text="Performance overlay" FontSize="11.5" Foreground="#9EEEEEFF"/>
+                        </StackPanel>
+                        <CheckBox x:Name="ToggleFps" Style="{StaticResource ElasticToggle}" HorizontalAlignment="Right" VerticalAlignment="Center" IsChecked="True" Checked="ToggleFps_Changed" Unchecked="ToggleFps_Changed"/>
+                    </Grid>
+
+                    <!-- Silent Driver Install (only visible if missing) -->
+                    <Button x:Name="BtnInstallDriver"
+                            Visibility="Collapsed"
+                            Content="Install Virtual Mic Driver"
+                            Style="{StaticResource GlassBtn}"
+                            Background="{StaticResource PrimaryGlassBrush}"
+                            Margin="0,10,0,0"
+                            Click="BtnInstallDriver_Click"/>
+
+                    <!-- Developer Credits -->
+                    <Border BorderBrush="#1AFFFFFF" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,12,0,0">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="Developed by Xyous · Open Source (MIT)" FontSize="11" FontWeight="SemiBold" Foreground="#CCFFFFFF" HorizontalAlignment="Center"/>
+                            <TextBlock Text="IG: @dwv4.life  ·  Discord: @xyous" FontSize="11" Foreground="#FF7DD3FC" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </Border>
+        </Grid>
 
-            <!-- Developer Credits Footer -->
-            <StackPanel HorizontalAlignment="Center" Margin="0,2,0,0">
-                <TextBlock Text="Developed by Xyous • Open Source (MIT)" FontSize="11" FontWeight="SemiBold" Foreground="#CCFFFFFF" HorizontalAlignment="Center"/>
-                <TextBlock Text="IG: @dwv4.life  •  Discord: @xyous" FontSize="11" Foreground="{StaticResource CyanBrush}" HorizontalAlignment="Center"/>
-            </StackPanel>
-        </StackPanel>
+        <!-- Bottom-Right Floating Glass FAB (+) rotating 135° -->
+        <Button x:Name="FabBtn"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Margin="0,0,24,24"
+                Width="58" Height="58"
+                Cursor="Hand"
+                Click="FabBtn_Click">
+            <Button.Template>
+                <ControlTemplate TargetType="Button">
+                    <Border CornerRadius="29" Background="#28FFFFFF" BorderBrush="#48FFFFFF" BorderThickness="1">
+                        <Border.Effect>
+                            <DropShadowEffect Color="#000000" BlurRadius="22" ShadowDepth="5" Opacity="0.38"/>
+                        </Border.Effect>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Button.Template>
+            <Path x:Name="FabPlusIcon"
+                  Data="M12,5 L12,19 M5,12 L19,12"
+                  Stroke="White" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                  Width="22" Height="22" Stretch="Uniform"
+                  RenderTransformOrigin="0.5,0.5">
+                <Path.RenderTransform>
+                    <RotateTransform x:Name="FabRotate" Angle="0"/>
+                </Path.RenderTransform>
+            </Path>
+        </Button>
     </Grid>
 </Window>

@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -16,61 +17,278 @@ public partial class MainWindow : Window
     private readonly AudioReceiverEngine _engine = new();
     private ReceiverMode _selectedMode = ReceiverMode.WifiUdp;
     private AudioDeviceItem? _selectedDevice;
+    private bool _settingsOpen;
+    private bool _isDraggingSlider;
+    private double _sliderPct = 85.0;
+    private bool _isLive;
+
+    private int _fpsFrames;
+    private DateTime _fpsLast = DateTime.UtcNow;
 
     public MainWindow()
     {
         InitializeComponent();
-        SourceInitialized += (_, _) => EnableWindows11GlassBackdrop();
-        AutoSelectVirtualMic();
+        SourceInitialized += (_, _) => EnableDarkTitleBar();
+        Loaded += (_, _) =>
+        {
+            UpdateSliderVisual(_sliderPct);
+            AutoSelectVirtualMic();
+            StartDotPulse();
+        };
+
+        CompositionTarget.Rendering += OnCompositionRendering;
 
         _engine.StatusChanged += status => Dispatcher.Invoke(() => StatusText.Text = status);
-        _engine.RunningChanged += running => Dispatcher.Invoke(() => UpdateRunningUi(running));
-        _engine.TelemetryUpdated += (db, gateOpen, muted, _) => Dispatcher.Invoke(() => UpdateMeter(db, gateOpen, muted));
+        _engine.RunningChanged += running => Dispatcher.Invoke(() => UpdateLiveState(running));
+        _engine.TelemetryUpdated += (db, gateOpen, muted, _) => Dispatcher.Invoke(() => UpdateVu(db, gateOpen, muted));
 
-        Closed += (_, _) => _engine.Dispose();
+        Closed += (_, _) =>
+        {
+            CompositionTarget.Rendering -= OnCompositionRendering;
+            _engine.Dispose();
+        };
     }
 
-    private void EnableWindows11GlassBackdrop()
+    private void OnCompositionRendering(object? sender, EventArgs e)
+    {
+        _fpsFrames++;
+        var now = DateTime.UtcNow;
+        var elapsed = (now - _fpsLast).TotalMilliseconds;
+        if (elapsed >= 1000)
+        {
+            FpsText.Text = $"{Math.Round(_fpsFrames * 1000.0 / elapsed)} FPS";
+            _fpsFrames = 0;
+            _fpsLast = now;
+        }
+    }
+
+    private void EnableDarkTitleBar()
     {
         try
         {
             var hwnd = new WindowInteropHelper(this).Handle;
             int dark = 1;
-            DwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, ref dark, sizeof(int));
-            int backdrop = 3; // DWMSBT_TRANSIENTWINDOW (Acrylic)
-            DwmSetWindowAttribute(hwnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, ref backdrop, sizeof(int));
+            DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
         }
-        catch
-        {
-            // Fallback on older Windows versions
-        }
+        catch { }
     }
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
+    private void StartDotPulse()
+    {
+        var anim = new DoubleAnimation(1.0, 0.78, TimeSpan.FromSeconds(1.0))
+        {
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+        };
+        DotScale.BeginAnimation(ScaleTransform.ScaleXProperty, anim);
+        DotScale.BeginAnimation(ScaleTransform.ScaleYProperty, anim);
+    }
+
     private void AutoSelectVirtualMic()
     {
         var devices = AudioReceiverEngine.GetOutputDevices();
-        _selectedDevice = devices.FirstOrDefault(d => d.IsVirtualMic);
+        _selectedDevice = devices.Cast<AudioDeviceItem?>().FirstOrDefault(d => d!.Value.Name.Contains("CABLE Input", StringComparison.OrdinalIgnoreCase))
+                          ?? devices.Cast<AudioDeviceItem?>().FirstOrDefault(d => d!.Value.IsVirtualMic)
+                          ?? devices.Cast<AudioDeviceItem?>().FirstOrDefault();
 
-        if (_selectedDevice is { IsVirtualMic: true })
+        bool driverReady = _selectedDevice is { IsVirtualMic: true };
+        DriverPillText.Text = driverReady ? "Virtual Mic Ready" : "Driver Needed";
+        DriverPillText.Foreground = new SolidColorBrush(driverReady ? Color.FromRgb(125, 255, 176) : Color.FromRgb(251, 191, 36));
+        BtnInstallDriver.Visibility = driverReady ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void BtnConnect_Click(object sender, RoutedEventArgs e)
+    {
+        AutoSelectVirtualMic();
+        if (_selectedDevice is not AudioDeviceItem dev)
         {
-            NoVirtualMicBanner.Visibility = Visibility.Collapsed;
-            DriverReadyPill.Visibility = Visibility.Visible;
+            MessageBox.Show("No audio device found.", "X Mic");
+            return;
         }
-        else
+
+        if (!dev.IsVirtualMic)
         {
-            _selectedDevice = devices.FirstOrDefault();
-            NoVirtualMicBanner.Visibility = Visibility.Visible;
-            DriverReadyPill.Visibility = Visibility.Collapsed;
+            var res = MessageBox.Show(
+                "Virtual Mic Driver is not installed yet, so audio would play on your Speakers.\n\nOpen Settings (+) to install it silently, or click Yes to test on Speakers.",
+                "X Mic",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (res != MessageBoxResult.Yes) return;
+        }
+
+        int port = int.TryParse(PortBox.Text.Trim(), out int p) ? p : XMicProtocol.DefaultStreamPort;
+        _engine.Start(dev.DeviceId, port, _selectedMode);
+    }
+
+    private void BtnDisconnect_Click(object sender, RoutedEventArgs e) => _engine.Stop();
+
+    private void ToggleStudio_Changed(object sender, RoutedEventArgs e)
+    {
+        if (ToggleNoisy != null && ToggleStudio.IsChecked == true && ToggleNoisy.IsChecked == true)
+            ToggleNoisy.IsChecked = false;
+    }
+
+    private void ToggleNoisy_Changed(object sender, RoutedEventArgs e)
+    {
+        if (ToggleStudio != null && ToggleNoisy.IsChecked == true && ToggleStudio.IsChecked == true)
+            ToggleStudio.IsChecked = false;
+    }
+
+    private void ToggleDark_Changed(object sender, RoutedEventArgs e)
+    {
+        if (DarkOverlay == null) return;
+        bool dark = ToggleDark.IsChecked == true;
+        DarkOverlay.Background = new SolidColorBrush(dark ? Color.FromArgb(140, 4, 8, 16) : Color.FromArgb(40, 4, 14, 36));
+    }
+
+    private void ToggleFps_Changed(object sender, RoutedEventArgs e)
+    {
+        if (FpsText != null)
+            FpsText.Visibility = ToggleFps.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void MuteBtn_Click(object sender, RoutedEventArgs e)
+    {
+        _engine.LocalMute = !_engine.LocalMute;
+        UpdateMuteVisuals();
+    }
+
+    private void UpdateMuteVisuals()
+    {
+        bool muted = _engine.LocalMute;
+        MuteBtnText.Text = muted ? "MUTE" : "ON";
+        MuteBtnText.Foreground = new SolidColorBrush(muted ? Color.FromRgb(255, 123, 123) : Colors.White);
+        SliderFill.Opacity = muted ? 0.35 : 1.0;
+        UpdateStatusDotColor();
+    }
+
+    private void UpdateLiveState(bool running)
+    {
+        _isLive = running;
+        BtnConnect.Content = running ? "Connected" : "Connect";
+        BtnConnect.Background = (Brush)FindResource(running ? "LiveGlassBrush" : "PrimaryGlassBrush");
+        if (!running)
+        {
+            VuFill.Width = 0;
+        }
+        UpdateStatusDotColor();
+    }
+
+    private void UpdateStatusDotColor()
+    {
+        Color c = _engine.LocalMute
+            ? Color.FromRgb(255, 123, 123)
+            : _isLive
+                ? Color.FromRgb(125, 255, 176)
+                : Color.FromRgb(148, 163, 184);
+        StatusDot.Fill = new SolidColorBrush(c);
+    }
+
+    private void UpdateVu(float db, bool gateOpen, bool muted)
+    {
+        double norm = Math.Clamp((db + 60.0) / 60.0, 0.0, 1.0);
+        double maxW = ((FrameworkElement)VuFill.Parent).ActualWidth;
+        if (maxW > 0)
+        {
+            VuFill.Width = maxW * norm;
+        }
+        VuFill.Background = new SolidColorBrush(muted
+            ? Color.FromRgb(255, 123, 123)
+            : gateOpen ? Color.FromRgb(125, 255, 176) : Color.FromArgb(100, 255, 255, 255));
+    }
+
+    // Glossy White Pill Slider Drag Handling
+    private void Slider_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        _isDraggingSlider = true;
+        SliderTrackHost.CaptureMouse();
+        UpdateSliderFromPoint(e.GetPosition(SliderTrack).X);
+    }
+
+    private void Slider_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_isDraggingSlider)
+            UpdateSliderFromPoint(e.GetPosition(SliderTrack).X);
+    }
+
+    private void Slider_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_isDraggingSlider)
+        {
+            _isDraggingSlider = false;
+            SliderTrackHost.ReleaseMouseCapture();
         }
     }
 
-    private async void InstallVbCable_Click(object sender, RoutedEventArgs e)
+    private void UpdateSliderFromPoint(double x)
     {
-        InstallDriverBtn.IsEnabled = false;
-        InstallDriverBtn.Content = "Installing Silently...";
+        double w = SliderTrack.ActualWidth;
+        if (w <= 0) return;
+        double pct = Math.Clamp((x / w) * 100.0, 0.0, 100.0);
+        _sliderPct = pct;
+        UpdateSliderVisual(pct);
+        _engine.OutputGain = (float)Math.Clamp(pct / 65.0, 0.0, 2.5);
+    }
+
+    private void UpdateSliderVisual(double pct)
+    {
+        double w = SliderTrack.ActualWidth > 0 ? SliderTrack.ActualWidth : 350;
+        SliderFill.Width = Math.Max(0, w * (pct / 100.0));
+        SliderValText.Text = $"{Math.Round(pct)}%";
+        SliderMicIcon.Stroke = new SolidColorBrush(pct > 12 ? Color.FromArgb(195, 20, 20, 30) : Color.FromArgb(220, 255, 255, 255));
+    }
+
+    // Settings Panel Slide & Rotating FAB (+ -> x)
+    private void FabBtn_Click(object sender, RoutedEventArgs e) => SetSettingsOpen(!_settingsOpen);
+    private void BackBtn_Click(object sender, RoutedEventArgs e) => SetSettingsOpen(false);
+
+    private void SetSettingsOpen(bool open)
+    {
+        _settingsOpen = open;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var dur = TimeSpan.FromMilliseconds(480);
+
+        MainPanel.IsHitTestVisible = !open;
+        SettingsPanel.IsHitTestVisible = open;
+
+        MainPanelX.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(open ? -90 : 0, dur) { EasingFunction = ease });
+        MainPanelScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(open ? 0.94 : 1.0, dur) { EasingFunction = ease });
+        MainPanelScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(open ? 0.94 : 1.0, dur) { EasingFunction = ease });
+        MainPanel.BeginAnimation(OpacityProperty, new DoubleAnimation(open ? 0 : 1, TimeSpan.FromMilliseconds(300)));
+
+        SettingsPanelX.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(open ? 0 : 90, dur) { EasingFunction = ease });
+        SettingsPanelScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(open ? 1.0 : 0.94, dur) { EasingFunction = ease });
+        SettingsPanelScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(open ? 1.0 : 0.94, dur) { EasingFunction = ease });
+        SettingsPanel.BeginAnimation(OpacityProperty, new DoubleAnimation(open ? 1 : 0, TimeSpan.FromMilliseconds(300)));
+
+        FabRotate.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(open ? 135 : 0, TimeSpan.FromMilliseconds(450))
+        {
+            EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.45 }
+        });
+    }
+
+    private void SegWifiUdp_Click(object sender, RoutedEventArgs e) => SelectMode(ReceiverMode.WifiUdp);
+    private void SegWifiTcp_Click(object sender, RoutedEventArgs e) => SelectMode(ReceiverMode.WifiTcp);
+    private void SegUsb_Click(object sender, RoutedEventArgs e) => SelectMode(ReceiverMode.UsbAdb);
+
+    private void SelectMode(ReceiverMode mode)
+    {
+        _selectedMode = mode;
+        var active = new SolidColorBrush(Color.FromArgb(190, 110, 155, 255));
+        var idle = new SolidColorBrush(Color.FromArgb(30, 255, 255, 255));
+        SegWifiUdp.Background = mode == ReceiverMode.WifiUdp ? active : idle;
+        SegWifiTcp.Background = mode == ReceiverMode.WifiTcp ? active : idle;
+        SegUsb.Background = mode == ReceiverMode.UsbAdb ? active : idle;
+    }
+
+    private async void BtnInstallDriver_Click(object sender, RoutedEventArgs e)
+    {
+        BtnInstallDriver.IsEnabled = false;
+        BtnInstallDriver.Content = "Installing Silently...";
         try
         {
             await RunVbCableSetupAsync(uninstall: false);
@@ -82,13 +300,18 @@ public partial class MainWindow : Window
         }
         finally
         {
-            InstallDriverBtn.IsEnabled = true;
-            InstallDriverBtn.Content = "Install Virtual Mic Driver (Silent)";
+            BtnInstallDriver.IsEnabled = true;
+            BtnInstallDriver.Content = "Install Virtual Mic Driver";
         }
     }
 
     public static async Task RunVbCableSetupAsync(bool uninstall)
     {
+        if (!uninstall && AudioReceiverEngine.GetOutputDevices().Any(d => d.IsVirtualMic))
+        {
+            return;
+        }
+
         string? previousPlaybackId = uninstall ? null : WindowsAudioEndpointHelper.GetDefaultPlaybackDeviceId();
 
         string workDir = Path.Combine(Path.GetTempPath(), "XMicVBCable");
@@ -120,150 +343,7 @@ public partial class MainWindow : Window
         if (!uninstall)
         {
             await Task.Delay(800);
-            WindowsAudioEndpointHelper.RenameVirtualMicEndpoints();
             WindowsAudioEndpointHelper.RestorePlaybackDevice(previousPlaybackId);
         }
-    }
-
-    private void TabWifiUdp_Click(object sender, RoutedEventArgs e) => SelectMode(ReceiverMode.WifiUdp);
-    private void TabWifiTcp_Click(object sender, RoutedEventArgs e) => SelectMode(ReceiverMode.WifiTcp);
-    private void TabUsb_Click(object sender, RoutedEventArgs e) => SelectMode(ReceiverMode.UsbAdb);
-
-    private void SelectMode(ReceiverMode mode)
-    {
-        _selectedMode = mode;
-        var primary = (Brush)FindResource("PrimaryBrush");
-        var surface = (Brush)FindResource("SurfaceBrush");
-
-        TabWifiUdp.Background = mode == ReceiverMode.WifiUdp ? primary : surface;
-        TabWifiTcp.Background = mode == ReceiverMode.WifiTcp ? primary : surface;
-        TabUsb.Background = mode == ReceiverMode.UsbAdb ? primary : surface;
-    }
-
-    private void MuteButton_Click(object sender, RoutedEventArgs e)
-    {
-        _engine.LocalMute = !_engine.LocalMute;
-        UpdateMuteVisuals(_engine.LocalMute);
-    }
-
-    private void StartStopButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_engine.IsRunning)
-        {
-            _engine.Stop();
-            return;
-        }
-
-        AutoSelectVirtualMic();
-        if (_selectedDevice is not AudioDeviceItem dev)
-        {
-            MessageBox.Show("No audio device found.", "X Mic");
-            return;
-        }
-
-        if (!dev.IsVirtualMic)
-        {
-            var res = MessageBox.Show(
-                "Virtual Mic Driver is not installed yet, so audio would play on your Speakers.\n\nClick 'Install Virtual Mic Driver (Silent)' first, or click Yes to test on Speakers.",
-                "X Mic",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-            if (res != MessageBoxResult.Yes) return;
-        }
-
-        int port = int.TryParse(PortBox.Text.Trim(), out int p) ? p : XMicProtocol.DefaultStreamPort;
-        _engine.Start(dev.DeviceIndex, port, _selectedMode);
-    }
-
-    private void UpdateRunningUi(bool running)
-    {
-        var primary = (Brush)FindResource("PrimaryBrush");
-        var red = (Brush)FindResource("RedBrush");
-        var green = (Brush)FindResource("GreenBrush");
-        var surface = (Brush)FindResource("SurfaceBrush");
-
-        StartStopButton.Content = running ? "Stop Receiver" : "Start Receiver";
-        StartStopButton.Background = running ? red : primary;
-
-        if (!running)
-        {
-            StatusBadge.Background = surface;
-            StatusBadgeText.Text = "OFFLINE";
-            MutePulseRing.Opacity = 0;
-            LevelBar.Width = 0;
-            LevelDbText.Text = "Input: -96 dB";
-            GateStateText.Text = "Offline";
-        }
-        else if (!_engine.LocalMute)
-        {
-            StatusBadge.Background = green;
-            StatusBadgeText.Text = "LIVE";
-        }
-
-        UpdateMuteVisuals(_engine.LocalMute);
-    }
-
-    private void UpdateMuteVisuals(bool muted)
-    {
-        var red = (Brush)FindResource("RedBrush");
-        var primary = (Brush)FindResource("PrimaryBrush");
-        var green = (Brush)FindResource("GreenBrush");
-        var surface = (Brush)FindResource("SurfaceBrush");
-
-        if (muted)
-        {
-            MuteButton.Background = red;
-            MuteIconText.Text = "MUTED";
-            MuteLabelText.Text = "MUTED • Click to Unmute";
-            MuteLabelText.Foreground = red;
-            MutePulseRing.Opacity = 0;
-            if (_engine.IsRunning)
-            {
-                StatusBadge.Background = red;
-                StatusBadgeText.Text = "MUTED";
-            }
-        }
-        else
-        {
-            MuteButton.Background = _engine.IsRunning ? primary : surface;
-            MuteIconText.Text = "MIC";
-            MuteLabelText.Text = "MIC LIVE • Click to Mute";
-            MuteLabelText.Foreground = (Brush)FindResource("TextPrimaryBrush");
-            if (_engine.IsRunning)
-            {
-                StatusBadge.Background = green;
-                StatusBadgeText.Text = "LIVE";
-            }
-        }
-    }
-
-    private void UpdateMeter(float db, bool gateOpen, bool muted)
-    {
-        double norm = Math.Clamp((db + 60.0) / 60.0, 0.0, 1.0);
-        double maxWidth = ((FrameworkElement)LevelBar.Parent).ActualWidth;
-        if (maxWidth > 0)
-        {
-            var anim = new DoubleAnimation(maxWidth * norm, TimeSpan.FromMilliseconds(75))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            };
-            LevelBar.BeginAnimation(WidthProperty, anim);
-        }
-
-        MutePulseRing.Opacity = (!muted && gateOpen) ? 0.85 : 0.0;
-        double targetScale = (!muted && gateOpen) ? (1.0 + norm * 0.16) : 1.0;
-        PulseScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(targetScale, TimeSpan.FromMilliseconds(90)));
-        PulseScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(targetScale, TimeSpan.FromMilliseconds(90)));
-
-        var brush = muted
-            ? (Brush)FindResource("RedBrush")
-            : gateOpen
-                ? (Brush)FindResource("GreenBrush")
-                : (Brush)FindResource("AmberBrush");
-
-        LevelBar.Background = brush;
-        LevelDbText.Text = $"Input: {db:F0} dB";
-        GateStateText.Text = muted ? "Muted" : gateOpen ? "Gate Open" : "Gate Closed";
-        GateStateText.Foreground = brush;
     }
 }

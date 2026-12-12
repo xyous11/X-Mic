@@ -3,6 +3,7 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using NAudio.CoreAudioApi;
 using NAudio.Wave;
 
 namespace XMic.Receiver;
@@ -14,7 +15,7 @@ public enum ReceiverMode
     UsbAdb
 }
 
-public readonly record struct AudioDeviceItem(int DeviceIndex, string Name, bool IsVirtualMic)
+public readonly record struct AudioDeviceItem(string DeviceId, string Name, bool IsVirtualMic)
 {
     public override string ToString() => IsVirtualMic ? $"{Name} (Virtual Mic)" : $"{Name} (Speaker)";
 }
@@ -22,13 +23,14 @@ public readonly record struct AudioDeviceItem(int DeviceIndex, string Name, bool
 public sealed class AudioReceiverEngine : IDisposable
 {
     private CancellationTokenSource? _cts;
-    private WaveOutEvent? _waveOut;
+    private IWavePlayer? _waveOut;
     private BufferedWaveProvider? _buffer;
     private uint _lastUdpSeq;
     private bool _hasReceivedUdp;
     private bool _playbackStarted;
 
     public volatile bool LocalMute;
+    public volatile float OutputGain = 1.0f;
     public bool IsRunning => _cts is not null && !_cts.IsCancellationRequested;
 
     public event Action<string>? StatusChanged;
@@ -38,19 +40,25 @@ public sealed class AudioReceiverEngine : IDisposable
     public static List<AudioDeviceItem> GetOutputDevices()
     {
         var list = new List<AudioDeviceItem>();
-        for (int i = 0; i < WaveOut.DeviceCount; i++)
+        try
         {
-            var caps = WaveOut.GetCapabilities(i);
-            bool isVirtual = caps.ProductName.Contains("CABLE", StringComparison.OrdinalIgnoreCase)
-                             || caps.ProductName.Contains("X Mic", StringComparison.OrdinalIgnoreCase)
-                             || caps.ProductName.Contains("VoiceMeeter", StringComparison.OrdinalIgnoreCase)
-                             || caps.ProductName.Contains("Virtual", StringComparison.OrdinalIgnoreCase);
-            list.Add(new AudioDeviceItem(i, caps.ProductName, isVirtual));
+            using var enumerator = new MMDeviceEnumerator();
+            foreach (var dev in enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
+            {
+                bool isVirtual = dev.FriendlyName.Contains("CABLE Input", StringComparison.OrdinalIgnoreCase)
+                                 || dev.FriendlyName.Contains("VB-Audio", StringComparison.OrdinalIgnoreCase)
+                                 || dev.FriendlyName.Contains("VoiceMeeter", StringComparison.OrdinalIgnoreCase);
+                list.Add(new AudioDeviceItem(dev.ID, dev.FriendlyName, isVirtual));
+            }
+        }
+        catch
+        {
+            // Ignore enumeration failure
         }
         return list;
     }
 
-    public void Start(int deviceIndex, int port, ReceiverMode mode)
+    public void Start(string deviceId, int port, ReceiverMode mode)
     {
         Stop();
 
@@ -60,18 +68,17 @@ public sealed class AudioReceiverEngine : IDisposable
         _lastUdpSeq = 0;
         _playbackStarted = false;
 
-        var format = new WaveFormat(48000, 16, 1);
-        _buffer = new BufferedWaveProvider(format)
+        using var enumerator = new MMDeviceEnumerator();
+        var mmDevice = enumerator.GetDevice(deviceId);
+
+        _waveOut = new WasapiOut(mmDevice, AudioClientShareMode.Shared, useEventSync: true, latency: 60);
+        var targetFormat = _waveOut is WasapiOut ? new WaveFormat(48000, 16, 1) : new WaveFormat(48000, 16, 1);
+        _buffer = new BufferedWaveProvider(targetFormat)
         {
             DiscardOnBufferOverflow = true,
             BufferDuration = TimeSpan.FromMilliseconds(400)
         };
 
-        _waveOut = new WaveOutEvent
-        {
-            DeviceNumber = deviceIndex,
-            DesiredLatency = 80
-        };
         _waveOut.Init(_buffer);
 
         RunningChanged?.Invoke(true);
@@ -279,6 +286,17 @@ public sealed class AudioReceiverEngine : IDisposable
         if (!effectivelyMuted)
         {
             byte[] data = frame.PcmPayload.ToArray();
+            float gain = OutputGain;
+            if (Math.Abs(gain - 1.0f) > 0.02f)
+            {
+                for (int i = 0; i + 1 < data.Length; i += 2)
+                {
+                    short sample = (short)(data[i] | (data[i + 1] << 8));
+                    int scaled = Math.Clamp((int)(sample * gain), short.MinValue, short.MaxValue);
+                    data[i] = (byte)(scaled & 0xFF);
+                    data[i + 1] = (byte)((scaled >> 8) & 0xFF);
+                }
+            }
             buffer.AddSamples(data, 0, data.Length);
         }
         else if (!_playbackStarted)
