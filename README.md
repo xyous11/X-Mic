@@ -2,6 +2,11 @@
 
 **X Mic** is a free, open-source, zero-ads wireless & USB microphone app for Android and Windows. Turn your Android phone into a low-latency PC microphone with built-in **Voice Sensitivity (Noise Gate)**, **Instant Mute**, **Mic Gain**, and **1-Tap Auto-Discovery**.
 
+## Direct Downloads
+
+- **Android (APK):** [Download XMic-debug.apk](https://github.com/xyous11/X-Mic/raw/main/releases/XMic-debug.apk)
+- **Windows (Setup Installer):** [Download XMic-Setup.exe](https://github.com/xyous11/X-Mic/raw/main/releases/XMic-Setup.exe)
+
 Licensed under the [MIT License](LICENSE).
 
 ---
