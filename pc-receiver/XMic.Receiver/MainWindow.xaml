@@ -142,21 +142,19 @@
                 </LinearGradientBrush>
             </Grid.Background>
 
-            <!-- Glowing light rising from the bottom -->
+            <!-- Glowing light rising from the bottom (GPU-fast multi-stop radial gradient) -->
             <Ellipse x:Name="BottomGlow"
-                     Width="560"
-                     Height="360"
+                     Width="680"
+                     Height="440"
                      HorizontalAlignment="Center"
                      VerticalAlignment="Bottom"
-                     Margin="0,0,0,-165"
+                     Margin="0,0,0,-200"
                      IsHitTestVisible="False">
-                <Ellipse.Effect>
-                    <BlurEffect Radius="85"/>
-                </Ellipse.Effect>
                 <Ellipse.Fill>
                     <RadialGradientBrush>
                         <GradientStop x:Name="GlowCoreStop" Color="#CCEF4444" Offset="0"/>
-                        <GradientStop x:Name="GlowMidStop" Color="#55EF4444" Offset="0.48"/>
+                        <GradientStop x:Name="GlowMidStop" Color="#66EF4444" Offset="0.35"/>
+                        <GradientStop x:Name="GlowSoftStop" Color="#1FEF4444" Offset="0.68"/>
                         <GradientStop x:Name="GlowEdgeStop" Color="#00EF4444" Offset="1"/>
                     </RadialGradientBrush>
                 </Ellipse.Fill>
@@ -204,16 +202,6 @@
                     </TransformGroup>
                 </Grid.RenderTransform>
 
-                <!-- Real Blurred Refraction Backdrop clipped to Panel -->
-                <Border x:Name="MainGlassBackdrop" CornerRadius="28" ClipToBounds="True" IsHitTestVisible="False">
-                    <Border.Background>
-                        <VisualBrush Visual="{Binding ElementName=GlowBackdrop}" Stretch="None" AlignmentX="Center" AlignmentY="Center"/>
-                    </Border.Background>
-                    <Border.Effect>
-                        <BlurEffect Radius="44"/>
-                    </Border.Effect>
-                </Border>
-
                 <!-- Specular Glass Surface & Rim -->
                 <Border x:Name="MainGlassSurface"
                         CornerRadius="28"
@@ -228,9 +216,9 @@
                     </Border.BorderBrush>
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Color="#2CFFFFFF" Offset="0"/>
-                            <GradientStop Color="#12FFFFFF" Offset="0.5"/>
-                            <GradientStop Color="#1CFFFFFF" Offset="1"/>
+                            <GradientStop Color="#32FFFFFF" Offset="0"/>
+                            <GradientStop Color="#14182235" Offset="0.5"/>
+                            <GradientStop Color="#22FFFFFF" Offset="1"/>
                         </LinearGradientBrush>
                     </Border.Background>
                     <Border.Effect>
@@ -356,15 +344,6 @@
                     </TransformGroup>
                 </Grid.RenderTransform>
 
-                <Border x:Name="SettingsGlassBackdrop" CornerRadius="28" ClipToBounds="True" IsHitTestVisible="False">
-                    <Border.Background>
-                        <VisualBrush Visual="{Binding ElementName=GlowBackdrop}" Stretch="None" AlignmentX="Center" AlignmentY="Center"/>
-                    </Border.Background>
-                    <Border.Effect>
-                        <BlurEffect Radius="44"/>
-                    </Border.Effect>
-                </Border>
-
                 <Border x:Name="SettingsGlassSurface"
                         CornerRadius="28"
                         BorderThickness="1"
@@ -378,9 +357,9 @@
                     </Border.BorderBrush>
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Color="#2CFFFFFF" Offset="0"/>
-                            <GradientStop Color="#12FFFFFF" Offset="0.5"/>
-                            <GradientStop Color="#1CFFFFFF" Offset="1"/>
+                            <GradientStop Color="#32FFFFFF" Offset="0"/>
+                            <GradientStop Color="#14182235" Offset="0.5"/>
+                            <GradientStop Color="#22FFFFFF" Offset="1"/>
                         </LinearGradientBrush>
                     </Border.Background>
                     <Border.Effect>

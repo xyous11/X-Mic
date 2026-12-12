@@ -24,20 +24,28 @@ public partial class MainWindow : Window
     private bool _reduceMotion;
     private bool _simpleDesign;
 
+    private bool _isBusy;
+
     public MainWindow()
     {
         InitializeComponent();
         SourceInitialized += (_, _) => EnableDarkTitleBar();
-        Loaded += (_, _) =>
+        Loaded += async (_, _) =>
         {
             UpdateSliderVisual(_sliderPct);
-            AutoSelectVirtualMic();
             StartDotPulse();
+            await RefreshDevicesAsync();
         };
 
-        _engine.StatusChanged += status => Dispatcher.Invoke(() => StatusText.Text = status);
-        _engine.RunningChanged += running => Dispatcher.Invoke(() => UpdateLiveState(running));
-        _engine.TelemetryUpdated += (db, gateOpen, muted, _) => Dispatcher.Invoke(() => UpdateVu(db, gateOpen, muted));
+        _engine.StatusChanged += status => Dispatcher.BeginInvoke(() => StatusText.Text = status);
+        _engine.RunningChanged += running => Dispatcher.BeginInvoke(() => UpdateLiveState(running));
+        _engine.TelemetryUpdated += (db, gateOpen, muted, seq) =>
+        {
+            if (seq % 3 == 0)
+            {
+                Dispatcher.BeginInvoke(() => UpdateVu(db, gateOpen, muted));
+            }
+        };
 
         Closed += (_, _) => _engine.Dispose();
     }
@@ -76,12 +84,16 @@ public partial class MainWindow : Window
         DotScale.BeginAnimation(ScaleTransform.ScaleYProperty, anim);
     }
 
-    private void AutoSelectVirtualMic()
+    private async Task RefreshDevicesAsync()
     {
-        var devices = AudioReceiverEngine.GetOutputDevices();
-        _selectedDevice = devices.Cast<AudioDeviceItem?>().FirstOrDefault(d => d!.Value.Name.Contains("CABLE Input", StringComparison.OrdinalIgnoreCase))
-                          ?? devices.Cast<AudioDeviceItem?>().FirstOrDefault(d => d!.Value.IsVirtualMic)
-                          ?? devices.Cast<AudioDeviceItem?>().FirstOrDefault();
+        var selected = await Task.Run(() =>
+        {
+            var devices = AudioReceiverEngine.GetOutputDevices();
+            return devices.Cast<AudioDeviceItem?>().FirstOrDefault(d => d!.Value.Name.Contains("CABLE Input", StringComparison.OrdinalIgnoreCase))
+                   ?? devices.Cast<AudioDeviceItem?>().FirstOrDefault(d => d!.Value.IsVirtualMic)
+                   ?? devices.Cast<AudioDeviceItem?>().FirstOrDefault();
+        });
+        _selectedDevice = selected;
 
         bool driverReady = _selectedDevice is { IsVirtualMic: true };
         DriverPillText.Text = driverReady ? "Virtual Mic Ready" : "Driver Needed";
@@ -89,33 +101,47 @@ public partial class MainWindow : Window
         BtnInstallDriver.Visibility = driverReady ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private void BtnPower_Click(object sender, RoutedEventArgs e)
+    private async void BtnPower_Click(object sender, RoutedEventArgs e)
     {
-        if (_isLive)
+        if (_isBusy) return;
+        _isBusy = true;
+        try
         {
-            _engine.Stop();
-            return;
-        }
+            if (_isLive)
+            {
+                await Task.Run(() => _engine.Stop());
+                return;
+            }
 
-        AutoSelectVirtualMic();
-        if (_selectedDevice is not AudioDeviceItem dev)
+            if (_selectedDevice == null)
+            {
+                await RefreshDevicesAsync();
+            }
+
+            if (_selectedDevice is not AudioDeviceItem dev)
+            {
+                MessageBox.Show("No audio device found.", "X Mic");
+                return;
+            }
+
+            if (!dev.IsVirtualMic)
+            {
+                var res = MessageBox.Show(
+                    "Virtual Mic Driver is not installed yet, so audio would play on your Speakers.\n\nOpen Settings (+) to install it silently, or click Yes to test on Speakers.",
+                    "X Mic",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning);
+                if (res != MessageBoxResult.Yes) return;
+            }
+
+            int port = int.TryParse(PortBox.Text.Trim(), out int p) ? p : XMicProtocol.DefaultStreamPort;
+            var mode = _selectedMode;
+            await Task.Run(() => _engine.Start(dev.DeviceId, port, mode));
+        }
+        finally
         {
-            MessageBox.Show("No audio device found.", "X Mic");
-            return;
+            _isBusy = false;
         }
-
-        if (!dev.IsVirtualMic)
-        {
-            var res = MessageBox.Show(
-                "Virtual Mic Driver is not installed yet, so audio would play on your Speakers.\n\nOpen Settings (+) to install it silently, or click Yes to test on Speakers.",
-                "X Mic",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-            if (res != MessageBoxResult.Yes) return;
-        }
-
-        int port = int.TryParse(PortBox.Text.Trim(), out int p) ? p : XMicProtocol.DefaultStreamPort;
-        _engine.Start(dev.DeviceId, port, _selectedMode);
     }
 
     private void ToggleStudio_Changed(object sender, RoutedEventArgs e)
@@ -139,9 +165,6 @@ public partial class MainWindow : Window
     private void ToggleSimpleDesign_Changed(object sender, RoutedEventArgs e)
     {
         _simpleDesign = ToggleSimpleDesign.IsChecked == true;
-
-        MainGlassBackdrop.Visibility = _simpleDesign ? Visibility.Collapsed : Visibility.Visible;
-        SettingsGlassBackdrop.Visibility = _simpleDesign ? Visibility.Collapsed : Visibility.Visible;
         BottomGlow.Visibility = _simpleDesign ? Visibility.Collapsed : Visibility.Visible;
 
         if (_simpleDesign)
@@ -158,8 +181,8 @@ public partial class MainWindow : Window
         else
         {
             var glassBg = new LinearGradientBrush(
-                Color.FromArgb(44, 255, 255, 255),
-                Color.FromArgb(24, 255, 255, 255),
+                Color.FromArgb(50, 255, 255, 255),
+                Color.FromArgb(34, 255, 255, 255),
                 90);
             var glassRim = new LinearGradientBrush(
                 Color.FromArgb(120, 255, 255, 255),
@@ -211,12 +234,14 @@ public partial class MainWindow : Window
     private void AnimateBottomGlow(bool micOn)
     {
         var dur = _reduceMotion ? TimeSpan.Zero : TimeSpan.FromMilliseconds(550);
-        Color core = micOn ? Color.FromArgb(210, 34, 197, 94) : Color.FromArgb(204, 239, 68, 68);
-        Color mid = micOn ? Color.FromArgb(90, 34, 197, 94) : Color.FromArgb(85, 239, 68, 68);
+        Color core = micOn ? Color.FromArgb(204, 34, 197, 94) : Color.FromArgb(204, 239, 68, 68);
+        Color mid = micOn ? Color.FromArgb(102, 34, 197, 94) : Color.FromArgb(102, 239, 68, 68);
+        Color soft = micOn ? Color.FromArgb(31, 34, 197, 94) : Color.FromArgb(31, 239, 68, 68);
         Color edge = micOn ? Color.FromArgb(0, 34, 197, 94) : Color.FromArgb(0, 239, 68, 68);
 
         GlowCoreStop.BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(core, dur));
         GlowMidStop.BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(mid, dur));
+        GlowSoftStop.BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(soft, dur));
         GlowEdgeStop.BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(edge, dur));
     }
 
@@ -334,7 +359,7 @@ public partial class MainWindow : Window
         try
         {
             await RunVbCableSetupAsync(uninstall: false);
-            AutoSelectVirtualMic();
+            await RefreshDevicesAsync();
         }
         catch (Exception ex)
         {

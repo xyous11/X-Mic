@@ -72,7 +72,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
@@ -355,25 +354,20 @@ fun XMicScreen() {
                 )
             )
     ) {
-        // Bottom Glowing Light (Green when Mic ON, Red when Mic OFF)
+        // Bottom Glowing Light (GPU-fast smooth radial gradient, zero blur lag)
         if (!simpleDesign) {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .blur(65.dp)
-            ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(
-                            glowColor.copy(alpha = 0.72f),
-                            glowColor.copy(alpha = 0.28f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.5f, size.height * 0.98f),
-                        radius = size.width * 0.85f
+                        0.0f to glowColor.copy(alpha = 0.65f),
+                        0.38f to glowColor.copy(alpha = 0.28f),
+                        0.70f to glowColor.copy(alpha = 0.08f),
+                        1.0f to Color.Transparent,
+                        center = Offset(size.width * 0.5f, size.height * 0.96f),
+                        radius = size.width * 0.95f
                     ),
-                    center = Offset(size.width * 0.5f, size.height * 0.98f),
-                    radius = size.width * 0.85f
+                    center = Offset(size.width * 0.5f, size.height * 0.96f),
+                    radius = size.width * 0.95f
                 )
             }
         }
@@ -640,32 +634,12 @@ fun XMicScreen() {
 
                     Spacer(Modifier.height(8.dp))
 
-                    // Live Voice Meter
-                    val vuTarget = if (micState.isStreaming && !micState.isMuted) {
-                        ((micState.levelDb + 60f) / 60f).coerceIn(0f, 1f)
-                    } else 0f
-                    val vuNorm by animateFloatAsState(vuTarget, tween(if (reduceMotion) 0 else 75), label = "vu")
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(5.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.14f))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(vuNorm)
-                                .clip(CircleShape)
-                                .background(
-                                    when {
-                                        micState.isMuted -> Color(0xFFFF7B7B)
-                                        micState.gateOpen -> Color(0xFF7DFFB0)
-                                        else -> Color.White.copy(alpha = 0.35f)
-                                    }
-                                )
-                        )
-                    }
+                    // Isolated Live Voice Meter (recomposes only this 5dp bar, keeping animations 60+ FPS)
+                    LiveVuMeter(
+                        isStreaming = micState.isStreaming,
+                        isMuted = micState.isMuted,
+                        reduceMotion = reduceMotion
+                    )
                 }
             }
 
@@ -963,5 +937,40 @@ private fun GlossyPillSlider(
             )
         }
         if (totalWidthPx < 0f) Spacer(Modifier.width(0.dp))
+    }
+}
+
+@Composable
+private fun LiveVuMeter(
+    isStreaming: Boolean,
+    isMuted: Boolean,
+    reduceMotion: Boolean
+) {
+    val telemetry by MicStreamService.telemetry.collectAsState()
+    val vuTarget = if (isStreaming && !isMuted) {
+        ((telemetry.levelDb + 60f) / 60f).coerceIn(0f, 1f)
+    } else 0f
+    val vuNorm by animateFloatAsState(vuTarget, tween(if (reduceMotion) 0 else 75), label = "vu")
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(5.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.14f))
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(vuNorm)
+                .clip(CircleShape)
+                .background(
+                    when {
+                        isMuted -> Color(0xFFFF7B7B)
+                        telemetry.gateOpen -> Color(0xFF7DFFB0)
+                        else -> Color.White.copy(alpha = 0.35f)
+                    }
+                )
+        )
     }
 }

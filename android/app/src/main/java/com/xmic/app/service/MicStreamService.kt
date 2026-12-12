@@ -42,11 +42,14 @@ enum class TransportMode {
     USB_ADB
 }
 
+data class MicTelemetry(
+    val levelDb: Float = AudioProcessor.MIN_DB,
+    val gateOpen: Boolean = false
+)
+
 data class MicState(
     val isStreaming: Boolean = false,
     val isMuted: Boolean = false,
-    val levelDb: Float = AudioProcessor.MIN_DB,
-    val gateOpen: Boolean = false,
     val sensitivityDb: Float = -52f,
     val gain: Float = 1.0f,
     val profile: VoiceProfile = VoiceProfile.STUDIO_CLEAN,
@@ -194,11 +197,9 @@ class MicStreamService : Service() {
                         tcpOut.write(frame, 0, totalBytes)
                     }
 
-                    _state.value = _state.value.copy(
-                        levelDb = res.levelDb,
-                        gateOpen = res.gateOpen,
-                        isMuted = processor.isMuted
-                    )
+                    if (sequence % 3 == 0) {
+                        _telemetry.value = MicTelemetry(levelDb = res.levelDb, gateOpen = res.gateOpen)
+                    }
                 }
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
@@ -211,10 +212,9 @@ class MicStreamService : Service() {
                 runCatching { tcpOut?.close() }
                 runCatching { tcpSocket?.close() }
                 runCatching { tcpServer?.close() }
+                _telemetry.value = MicTelemetry()
                 _state.value = _state.value.copy(
-                    isStreaming = false,
-                    levelDb = AudioProcessor.MIN_DB,
-                    gateOpen = false
+                    isStreaming = false
                 )
             }
         }
@@ -223,10 +223,9 @@ class MicStreamService : Service() {
     private fun stopStreaming() {
         streamJob?.cancel()
         streamJob = null
+        _telemetry.value = MicTelemetry()
         _state.value = _state.value.copy(
             isStreaming = false,
-            levelDb = AudioProcessor.MIN_DB,
-            gateOpen = false,
             statusText = "Ready"
         )
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -309,6 +308,9 @@ class MicStreamService : Service() {
         val processor = AudioProcessor()
         private val _state = MutableStateFlow(MicState())
         val state: StateFlow<MicState> = _state
+
+        private val _telemetry = MutableStateFlow(MicTelemetry())
+        val telemetry: StateFlow<MicTelemetry> = _telemetry
 
         fun setSensitivityDb(db: Float) {
             processor.sensitivityThresholdDb = db
