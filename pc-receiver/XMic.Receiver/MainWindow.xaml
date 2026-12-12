@@ -1,0 +1,184 @@
+<Window x:Class="XMic.Receiver.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="X Mic — PC Virtual Microphone"
+        Width="460"
+        Height="640"
+        MinWidth="420"
+        MinHeight="580"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BgBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="Segoe UI">
+
+    <Window.Resources>
+        <Style x:Key="CardBorder" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource CardBrush}"/>
+            <Setter Property="CornerRadius" Value="18"/>
+            <Setter Property="Padding" Value="18"/>
+            <Setter Property="Margin" Value="0,0,0,14"/>
+        </Style>
+
+        <Style x:Key="PillButton" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                CornerRadius="10"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="20">
+            <!-- Header -->
+            <Grid Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="X Mic" FontSize="26" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                    <TextBlock x:Name="StatusText" Text="Offline" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0"/>
+                </StackPanel>
+                <Border x:Name="StatusBadge" Grid.Column="1" VerticalAlignment="Center" Background="{StaticResource SurfaceBrush}" CornerRadius="14" Padding="12,5">
+                    <TextBlock x:Name="StatusBadgeText" Text="OFFLINE" FontSize="11" FontWeight="Bold" Foreground="White"/>
+                </Border>
+            </Grid>
+
+            <!-- Mute Button + Live VU Meter Card -->
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel HorizontalAlignment="Stretch">
+                    <Button x:Name="MuteButton"
+                            Width="96" Height="96"
+                            HorizontalAlignment="Center"
+                            Margin="0,4,0,12"
+                            Click="MuteButton_Click"
+                            Cursor="Hand"
+                            BorderThickness="0"
+                            Background="{StaticResource SurfaceBrush}">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Grid>
+                                    <Ellipse Fill="{TemplateBinding Background}"/>
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Grid>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <TextBlock x:Name="MuteIconText" Text="MIC" FontSize="18" FontWeight="Bold" Foreground="White"/>
+                    </Button>
+
+                    <TextBlock x:Name="MuteLabelText"
+                               Text="MIC LIVE (Click to Mute)"
+                               HorizontalAlignment="Center"
+                               FontWeight="SemiBold"
+                               FontSize="13"
+                               Margin="0,0,0,14"/>
+
+                    <!-- Level Meter -->
+                    <Border Background="{StaticResource SurfaceBrush}" CornerRadius="8" Height="16" ClipToBounds="True">
+                        <Grid>
+                            <Border x:Name="LevelBar"
+                                    HorizontalAlignment="Left"
+                                    Width="0"
+                                    Background="{StaticResource GreenBrush}"
+                                    CornerRadius="8"/>
+                        </Grid>
+                    </Border>
+
+                    <Grid Margin="0,8,0,0">
+                        <TextBlock x:Name="LevelDbText" Text="Input: -96 dB" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Left"/>
+                        <TextBlock x:Name="GateStateText" Text="Offline" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Right"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Virtual Mic Output Card -->
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="PC Microphone Output" FontSize="15" FontWeight="Bold" Margin="0,0,0,10"/>
+
+                    <ComboBox x:Name="DeviceCombo"
+                              Height="36"
+                              Background="{StaticResource SurfaceBrush}"
+                              Foreground="Black"
+                              FontSize="13"
+                              SelectionChanged="DeviceCombo_SelectionChanged"/>
+
+                    <!-- Warning Banner if no VB-Cable -->
+                    <Border x:Name="NoVirtualMicBanner"
+                            Visibility="Collapsed"
+                            Background="#2A1F0D"
+                            BorderBrush="{StaticResource AmberBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="12"
+                            Margin="0,10,0,0">
+                        <StackPanel>
+                            <TextBlock Text="No Virtual Mic Driver Found" FontWeight="Bold" Foreground="{StaticResource AmberBrush}" FontSize="12"/>
+                            <TextBlock Text="Install free VB-Cable so Discord, OBS, and games see X Mic as a microphone (and you won't hear yourself on speakers)."
+                                       TextWrapping="Wrap"
+                                       FontSize="11"
+                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                       Margin="0,4,0,8"/>
+                            <Button Content="Download VB-Cable (Free)"
+                                    Style="{StaticResource PillButton}"
+                                    Background="{StaticResource AmberBrush}"
+                                    Foreground="Black"
+                                    Click="InstallVbCable_Click"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Connection Card -->
+            <Border Style="{StaticResource CardBorder}" Margin="0">
+                <StackPanel>
+                    <TextBlock Text="Connection" FontSize="15" FontWeight="Bold" Margin="0,0,0,10"/>
+
+                    <UniformGrid Columns="3" Margin="0,0,0,12">
+                        <Button x:Name="TabWifiUdp" Content="Wi-Fi Auto" Style="{StaticResource PillButton}" Background="{StaticResource PrimaryBrush}" Margin="0,0,6,0" Click="TabWifiUdp_Click"/>
+                        <Button x:Name="TabWifiTcp" Content="Wi-Fi TCP" Style="{StaticResource PillButton}" Margin="3,0,3,0" Click="TabWifiTcp_Click"/>
+                        <Button x:Name="TabUsb" Content="USB (ADB)" Style="{StaticResource PillButton}" Margin="6,0,0,0" Click="TabUsb_Click"/>
+                    </UniformGrid>
+
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Port:" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,10,0"/>
+                        <TextBox x:Name="PortBox"
+                                 Grid.Column="1"
+                                 Text="5155"
+                                 Height="34"
+                                 VerticalContentAlignment="Center"
+                                 Padding="10,0"
+                                 Background="{StaticResource SurfaceBrush}"
+                                 Foreground="{StaticResource TextPrimaryBrush}"
+                                 BorderThickness="0"/>
+                    </Grid>
+
+                    <Button x:Name="StartStopButton"
+                            Height="48"
+                            Content="Start Receiver"
+                            Style="{StaticResource PillButton}"
+                            Background="{StaticResource PrimaryBrush}"
+                            FontSize="14"
+                            Click="StartStopButton_Click"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Window>
