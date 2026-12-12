@@ -21,9 +21,8 @@ public partial class MainWindow : Window
     private bool _isDraggingSlider;
     private double _sliderPct = 85.0;
     private bool _isLive;
-
-    private int _fpsFrames;
-    private DateTime _fpsLast = DateTime.UtcNow;
+    private bool _reduceMotion;
+    private bool _simpleDesign;
 
     public MainWindow()
     {
@@ -36,30 +35,11 @@ public partial class MainWindow : Window
             StartDotPulse();
         };
 
-        CompositionTarget.Rendering += OnCompositionRendering;
-
         _engine.StatusChanged += status => Dispatcher.Invoke(() => StatusText.Text = status);
         _engine.RunningChanged += running => Dispatcher.Invoke(() => UpdateLiveState(running));
         _engine.TelemetryUpdated += (db, gateOpen, muted, _) => Dispatcher.Invoke(() => UpdateVu(db, gateOpen, muted));
 
-        Closed += (_, _) =>
-        {
-            CompositionTarget.Rendering -= OnCompositionRendering;
-            _engine.Dispose();
-        };
-    }
-
-    private void OnCompositionRendering(object? sender, EventArgs e)
-    {
-        _fpsFrames++;
-        var now = DateTime.UtcNow;
-        var elapsed = (now - _fpsLast).TotalMilliseconds;
-        if (elapsed >= 1000)
-        {
-            FpsText.Text = $"{Math.Round(_fpsFrames * 1000.0 / elapsed)} FPS";
-            _fpsFrames = 0;
-            _fpsLast = now;
-        }
+        Closed += (_, _) => _engine.Dispose();
     }
 
     private void EnableDarkTitleBar()
@@ -78,6 +58,14 @@ public partial class MainWindow : Window
 
     private void StartDotPulse()
     {
+        if (_reduceMotion)
+        {
+            DotScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            DotScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            DotScale.ScaleX = 1.0;
+            DotScale.ScaleY = 1.0;
+            return;
+        }
         var anim = new DoubleAnimation(1.0, 0.78, TimeSpan.FromSeconds(1.0))
         {
             AutoReverse = true,
@@ -101,8 +89,14 @@ public partial class MainWindow : Window
         BtnInstallDriver.Visibility = driverReady ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private void BtnConnect_Click(object sender, RoutedEventArgs e)
+    private void BtnPower_Click(object sender, RoutedEventArgs e)
     {
+        if (_isLive)
+        {
+            _engine.Stop();
+            return;
+        }
+
         AutoSelectVirtualMic();
         if (_selectedDevice is not AudioDeviceItem dev)
         {
@@ -124,8 +118,6 @@ public partial class MainWindow : Window
         _engine.Start(dev.DeviceId, port, _selectedMode);
     }
 
-    private void BtnDisconnect_Click(object sender, RoutedEventArgs e) => _engine.Stop();
-
     private void ToggleStudio_Changed(object sender, RoutedEventArgs e)
     {
         if (ToggleNoisy != null && ToggleStudio.IsChecked == true && ToggleNoisy.IsChecked == true)
@@ -138,17 +130,48 @@ public partial class MainWindow : Window
             ToggleStudio.IsChecked = false;
     }
 
-    private void ToggleDark_Changed(object sender, RoutedEventArgs e)
+    private void ToggleReduceMotion_Changed(object sender, RoutedEventArgs e)
     {
-        if (DarkOverlay == null) return;
-        bool dark = ToggleDark.IsChecked == true;
-        DarkOverlay.Background = new SolidColorBrush(dark ? Color.FromArgb(140, 4, 8, 16) : Color.FromArgb(40, 4, 14, 36));
+        _reduceMotion = ToggleReduceMotion.IsChecked == true;
+        StartDotPulse();
     }
 
-    private void ToggleFps_Changed(object sender, RoutedEventArgs e)
+    private void ToggleSimpleDesign_Changed(object sender, RoutedEventArgs e)
     {
-        if (FpsText != null)
-            FpsText.Visibility = ToggleFps.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        _simpleDesign = ToggleSimpleDesign.IsChecked == true;
+
+        MainGlassBackdrop.Visibility = _simpleDesign ? Visibility.Collapsed : Visibility.Visible;
+        SettingsGlassBackdrop.Visibility = _simpleDesign ? Visibility.Collapsed : Visibility.Visible;
+        BottomGlow.Visibility = _simpleDesign ? Visibility.Collapsed : Visibility.Visible;
+
+        if (_simpleDesign)
+        {
+            var flatBg = new SolidColorBrush(Color.FromRgb(18, 22, 32));
+            var flatRim = new SolidColorBrush(Color.FromRgb(42, 49, 66));
+            MainGlassSurface.Background = flatBg;
+            MainGlassSurface.BorderBrush = flatRim;
+            SettingsGlassSurface.Background = flatBg;
+            SettingsGlassSurface.BorderBrush = flatRim;
+            MiniPill.Background = flatBg;
+            MiniPill.BorderBrush = flatRim;
+        }
+        else
+        {
+            var glassBg = new LinearGradientBrush(
+                Color.FromArgb(44, 255, 255, 255),
+                Color.FromArgb(24, 255, 255, 255),
+                90);
+            var glassRim = new LinearGradientBrush(
+                Color.FromArgb(120, 255, 255, 255),
+                Color.FromArgb(72, 255, 255, 255),
+                45);
+            MainGlassSurface.Background = glassBg;
+            MainGlassSurface.BorderBrush = glassRim;
+            SettingsGlassSurface.Background = glassBg;
+            SettingsGlassSurface.BorderBrush = glassRim;
+            MiniPill.Background = glassBg;
+            MiniPill.BorderBrush = new SolidColorBrush(Color.FromArgb(72, 255, 255, 255));
+        }
     }
 
     private void MuteBtn_Click(object sender, RoutedEventArgs e)
@@ -169,13 +192,32 @@ public partial class MainWindow : Window
     private void UpdateLiveState(bool running)
     {
         _isLive = running;
-        BtnConnect.Content = running ? "Connected" : "Connect";
-        BtnConnect.Background = (Brush)FindResource(running ? "LiveGlassBrush" : "PrimaryGlassBrush");
+        BtnPower.Content = running ? "Turn Mic Off" : "Turn Mic On";
+        BtnPower.Background = (Brush)FindResource(running ? "PowerOnGlassBrush" : "PowerOffGlassBrush");
+        BtnPower.BorderBrush = new SolidColorBrush(running
+            ? Color.FromArgb(150, 134, 239, 172)
+            : Color.FromArgb(150, 252, 165, 165));
+
         if (!running)
         {
+            StatusText.Text = "Mic Off";
             VuFill.Width = 0;
         }
+
+        AnimateBottomGlow(running);
         UpdateStatusDotColor();
+    }
+
+    private void AnimateBottomGlow(bool micOn)
+    {
+        var dur = _reduceMotion ? TimeSpan.Zero : TimeSpan.FromMilliseconds(550);
+        Color core = micOn ? Color.FromArgb(210, 34, 197, 94) : Color.FromArgb(204, 239, 68, 68);
+        Color mid = micOn ? Color.FromArgb(90, 34, 197, 94) : Color.FromArgb(85, 239, 68, 68);
+        Color edge = micOn ? Color.FromArgb(0, 34, 197, 94) : Color.FromArgb(0, 239, 68, 68);
+
+        GlowCoreStop.BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(core, dur));
+        GlowMidStop.BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(mid, dur));
+        GlowEdgeStop.BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(edge, dur));
     }
 
     private void UpdateStatusDotColor()
@@ -184,7 +226,7 @@ public partial class MainWindow : Window
             ? Color.FromRgb(255, 123, 123)
             : _isLive
                 ? Color.FromRgb(125, 255, 176)
-                : Color.FromRgb(148, 163, 184);
+                : Color.FromRgb(239, 68, 68);
         StatusDot.Fill = new SolidColorBrush(c);
     }
 
@@ -201,7 +243,6 @@ public partial class MainWindow : Window
             : gateOpen ? Color.FromRgb(125, 255, 176) : Color.FromArgb(100, 255, 255, 255));
     }
 
-    // Glossy White Pill Slider Drag Handling
     private void Slider_MouseDown(object sender, MouseButtonEventArgs e)
     {
         _isDraggingSlider = true;
@@ -242,32 +283,33 @@ public partial class MainWindow : Window
         SliderMicIcon.Stroke = new SolidColorBrush(pct > 12 ? Color.FromArgb(195, 20, 20, 30) : Color.FromArgb(220, 255, 255, 255));
     }
 
-    // Settings Panel Slide & Rotating FAB (+ -> x)
     private void FabBtn_Click(object sender, RoutedEventArgs e) => SetSettingsOpen(!_settingsOpen);
     private void BackBtn_Click(object sender, RoutedEventArgs e) => SetSettingsOpen(false);
 
     private void SetSettingsOpen(bool open)
     {
         _settingsOpen = open;
+        var durSlide = _reduceMotion ? TimeSpan.Zero : TimeSpan.FromMilliseconds(460);
+        var durFade = _reduceMotion ? TimeSpan.Zero : TimeSpan.FromMilliseconds(260);
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var dur = TimeSpan.FromMilliseconds(480);
 
         MainPanel.IsHitTestVisible = !open;
         SettingsPanel.IsHitTestVisible = open;
 
-        MainPanelX.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(open ? -90 : 0, dur) { EasingFunction = ease });
-        MainPanelScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(open ? 0.94 : 1.0, dur) { EasingFunction = ease });
-        MainPanelScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(open ? 0.94 : 1.0, dur) { EasingFunction = ease });
-        MainPanel.BeginAnimation(OpacityProperty, new DoubleAnimation(open ? 0 : 1, TimeSpan.FromMilliseconds(300)));
+        MainPanelX.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(open ? -90 : 0, durSlide) { EasingFunction = ease });
+        MainPanelScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(open ? 0.94 : 1.0, durSlide) { EasingFunction = ease });
+        MainPanelScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(open ? 0.94 : 1.0, durSlide) { EasingFunction = ease });
+        MainPanel.BeginAnimation(OpacityProperty, new DoubleAnimation(open ? 0 : 1, durFade));
 
-        SettingsPanelX.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(open ? 0 : 90, dur) { EasingFunction = ease });
-        SettingsPanelScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(open ? 1.0 : 0.94, dur) { EasingFunction = ease });
-        SettingsPanelScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(open ? 1.0 : 0.94, dur) { EasingFunction = ease });
-        SettingsPanel.BeginAnimation(OpacityProperty, new DoubleAnimation(open ? 1 : 0, TimeSpan.FromMilliseconds(300)));
+        SettingsPanelX.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(open ? 0 : 90, durSlide) { EasingFunction = ease });
+        SettingsPanelScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(open ? 1.0 : 0.94, durSlide) { EasingFunction = ease });
+        SettingsPanelScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(open ? 1.0 : 0.94, durSlide) { EasingFunction = ease });
+        SettingsPanel.BeginAnimation(OpacityProperty, new DoubleAnimation(open ? 1 : 0, durFade));
 
-        FabRotate.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(open ? 135 : 0, TimeSpan.FromMilliseconds(450))
+        var rotDur = _reduceMotion ? TimeSpan.Zero : TimeSpan.FromMilliseconds(420);
+        FabRotate.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(open ? 135 : 0, rotDur)
         {
-            EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.45 }
+            EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.4 }
         });
     }
 

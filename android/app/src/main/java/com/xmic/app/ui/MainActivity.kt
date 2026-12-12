@@ -22,7 +22,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -62,35 +62,31 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import com.xmic.app.R
 import com.xmic.app.audio.VoiceProfile
 import com.xmic.app.net.LanDiscovery
 import com.xmic.app.net.XMicProtocol
@@ -114,88 +110,125 @@ private enum class ConnectionTab { WIFI_AUTO, WIFI_TCP, USB }
 
 @Composable
 private fun LiquidGlassPanel(
+    simpleDesign: Boolean,
+    glowAccent: Color,
     modifier: Modifier = Modifier,
     cornerRadius: Int = 28,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    if (simpleDesign) {
+        Column(
+            modifier = modifier
+                .clip(RoundedCornerShape(cornerRadius.dp))
+                .background(Color(0xFF121620))
+                .border(1.dp, Color(0xFF2A3142), RoundedCornerShape(cornerRadius.dp))
+                .padding(horizontal = 22.dp, vertical = 22.dp),
+            content = content
+        )
+        return
+    }
+
     val fill = Brush.verticalGradient(
         colors = listOf(
-            Color(0x36FFFFFF),
-            Color(0x18FFFFFF)
+            Color(0x2EFFFFFF),
+            Color(0x10FFFFFF),
+            glowAccent.copy(alpha = 0.08f)
         )
     )
     val rim = Brush.linearGradient(
         colors = listOf(
-            Color.White.copy(alpha = 0.45f),
-            Color.White.copy(alpha = 0.12f),
-            Color(0xFF6E9BFF).copy(alpha = 0.28f)
+            Color.White.copy(alpha = 0.55f),
+            Color.White.copy(alpha = 0.14f),
+            glowAccent.copy(alpha = 0.42f)
         )
     )
-    Column(
+
+    Box(
         modifier = modifier
-            .shadow(24.dp, RoundedCornerShape(cornerRadius.dp), ambientColor = Color.Black, spotColor = Color.Black)
+            .shadow(28.dp, RoundedCornerShape(cornerRadius.dp), ambientColor = Color.Black, spotColor = Color.Black)
             .clip(RoundedCornerShape(cornerRadius.dp))
-            .background(Color(0x550B1420))
+            .background(Color(0x66060911))
             .background(fill)
             .border(1.dp, rim, RoundedCornerShape(cornerRadius.dp))
-            .padding(horizontal = 22.dp, vertical = 22.dp),
-        content = content
-    )
+    ) {
+        // Specular top glass sheen arc
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .align(Alignment.TopCenter)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.14f), Color.Transparent)
+                    )
+                )
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp, vertical = 22.dp),
+            content = content
+        )
+    }
 }
 
 @Composable
-private fun LiquidGlassButton(
-    text: String,
-    primary: Boolean = false,
-    activeLive: Boolean = false,
+private fun PowerToggleGlassButton(
+    isOn: Boolean,
+    reduceMotion: Boolean,
+    simpleDesign: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.95f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-        label = "btnScale"
+        targetValue = if (pressed && !reduceMotion) 0.95f else 1f,
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "powerBtnScale"
     )
-    val bgBrush = when {
-        activeLive -> Brush.verticalGradient(listOf(Color(0xE034C759), Color(0xE0229B44)))
-        primary -> Brush.verticalGradient(listOf(Color(0xE06E9BFF), Color(0xE0375FE1)))
-        else -> Brush.verticalGradient(listOf(Color(0x28FFFFFF), Color(0x16FFFFFF)))
-    }
-    val borderColor = when {
-        activeLive -> Color(0x8C7DFFB0)
-        primary -> Color(0x8CA0BEFF)
-        else -> Color(0x36FFFFFF)
-    }
+    val topColor by animateColorAsState(
+        targetValue = if (isOn) Color(0xE034C759) else Color(0xE0EF4444),
+        animationSpec = tween(if (reduceMotion) 0 else 320),
+        label = "pwrTop"
+    )
+    val botColor by animateColorAsState(
+        targetValue = if (isOn) Color(0xE015803D) else Color(0xE0991B1B),
+        animationSpec = tween(if (reduceMotion) 0 else 320),
+        label = "pwrBot"
+    )
+    val rimColor by animateColorAsState(
+        targetValue = if (isOn) Color(0x9986EFAC) else Color(0x99FCA5A5),
+        animationSpec = tween(if (reduceMotion) 0 else 320),
+        label = "pwrRim"
+    )
 
     Box(
         modifier = modifier
+            .fillMaxWidth()
             .scale(scale)
-            .clip(RoundedCornerShape(16.dp))
-            .background(bgBrush)
-            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .shadow(if (simpleDesign) 0.dp else 18.dp, RoundedCornerShape(18.dp), ambientColor = topColor, spotColor = topColor)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Brush.verticalGradient(listOf(topColor, botColor)))
+            .border(1.dp, rimColor, RoundedCornerShape(18.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        // Specular top glass highlight
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(22.dp)
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.28f), Color.Transparent)
-                    )
-                )
-        )
+        if (!simpleDesign) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(24.dp)
+                    .align(Alignment.TopCenter)
+                    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.34f), Color.Transparent)))
+            )
+        }
         Text(
-            text = text,
+            text = if (isOn) "Turn Mic Off" else "Turn Mic On",
             color = Color.White,
-            fontSize = 14.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(vertical = 15.dp)
         )
     }
 }
@@ -203,16 +236,17 @@ private fun LiquidGlassButton(
 @Composable
 private fun ElasticToggle(
     checked: Boolean,
+    reduceMotion: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
     val trackColor by animateColorAsState(
         targetValue = if (checked) Color(0xFF34C759) else Color(0x5C787880),
-        animationSpec = tween(300),
+        animationSpec = tween(if (reduceMotion) 0 else 280),
         label = "trackColor"
     )
     val knobOffset by animateDpAsState(
         targetValue = if (checked) 22.dp else 2.dp,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
         label = "knobOffset"
     )
 
@@ -253,35 +287,15 @@ fun XMicScreen() {
     }
 
     var settingsOpen by remember { mutableStateOf(false) }
-    var darkAppearance by remember { mutableStateOf(false) }
-    var showFps by remember { mutableStateOf(true) }
-    var fpsValue by remember { mutableIntStateOf(60) }
+    var reduceMotion by remember { mutableStateOf(false) }
+    var simpleDesign by remember { mutableStateOf(false) }
 
     var selectedTab by remember { mutableStateOf(ConnectionTab.WIFI_AUTO) }
     var manualIp by remember { mutableStateOf("192.168.1.100") }
     var manualPort by remember { mutableStateOf(XMicProtocol.DEFAULT_STREAM_PORT.toString()) }
 
-    // Map -60..0 dB to 0..100% slider (higher % = more sensitive = lower dB threshold)
     var sliderPct by remember {
         mutableFloatStateOf(((-micState.sensitivityDb) / 60f * 100f).coerceIn(0f, 100f))
-    }
-
-    LaunchedEffect(showFps) {
-        if (!showFps) return@LaunchedEffect
-        var frames = 0
-        var lastNs = 0L
-        while (true) {
-            withFrameNanos { frameNs ->
-                if (lastNs == 0L) lastNs = frameNs
-                frames++
-                val diff = frameNs - lastNs
-                if (diff >= 1_000_000_000L) {
-                    fpsValue = ((frames * 1_000_000_000.0) / diff).roundToInt()
-                    frames = 0
-                    lastNs = frameNs
-                }
-            }
-        }
     }
 
     var hasMicPermission by remember {
@@ -325,39 +339,43 @@ fun XMicScreen() {
         )
     }
 
-    val darkTint by animateColorAsState(
-        targetValue = if (darkAppearance) Color(0x90040810) else Color(0x38040E24),
-        animationSpec = tween(400),
-        label = "darkTint"
+    val micIsOn = micState.isStreaming && !micState.isMuted
+    val glowColor by animateColorAsState(
+        targetValue = if (micIsOn) Color(0xFF22C55E) else Color(0xFFEF4444),
+        animationSpec = tween(if (reduceMotion) 0 else 550),
+        label = "bottomGlow"
     )
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        // Atmospheric Liquid Glass Wallpaper
-        Image(
-            painter = painterResource(id = R.drawable.bg_glass),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(darkTint)
-        )
-
-        // Top-right FPS overlay
-        if (showFps) {
-            Text(
-                text = "$fpsValue FPS",
-                color = Color.White.copy(alpha = 0.52f),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(top = 12.dp, end = 16.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF030508), Color(0xFF090D16), Color(0xFF04060B))
+                )
             )
+    ) {
+        // Bottom Glowing Light (Green when Mic ON, Red when Mic OFF)
+        if (!simpleDesign) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .blur(65.dp)
+            ) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            glowColor.copy(alpha = 0.72f),
+                            glowColor.copy(alpha = 0.28f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.5f, size.height * 0.98f),
+                        radius = size.width * 0.85f
+                    ),
+                    center = Offset(size.width * 0.5f, size.height * 0.98f),
+                    radius = size.width * 0.85f
+                )
+            }
         }
 
         // Top-left Floating Mini Glass Pill
@@ -371,31 +389,31 @@ fun XMicScreen() {
         val dotColor = when {
             micState.isMuted -> Color(0xFFFF7B7B)
             micState.isStreaming -> Color(0xFF7DFFB0)
-            else -> Color(0xFF94A3B8)
+            else -> Color(0xFFEF4444)
         }
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .statusBarsPadding()
                 .padding(start = 20.dp, top = 18.dp)
-                .shadow(16.dp, RoundedCornerShape(22.dp))
+                .shadow(if (simpleDesign) 0.dp else 16.dp, RoundedCornerShape(22.dp))
                 .clip(RoundedCornerShape(22.dp))
-                .background(Color(0x550B1420))
-                .background(Color(0x20FFFFFF))
-                .border(1.dp, Color(0x38FFFFFF), RoundedCornerShape(22.dp))
+                .background(if (simpleDesign) Color(0xFF121620) else Color(0x66060911))
+                .background(if (simpleDesign) Color.Transparent else Color(0x22FFFFFF))
+                .border(1.dp, if (simpleDesign) Color(0xFF2A3142) else Color(0x45FFFFFF), RoundedCornerShape(22.dp))
                 .padding(horizontal = 16.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .size(8.dp)
-                    .scale(if (micState.isStreaming) dotScale else 1f)
+                    .scale(if (micState.isStreaming && !reduceMotion) dotScale else 1f)
                     .clip(CircleShape)
                     .background(dotColor)
             )
             Spacer(Modifier.width(10.dp))
             Text(
-                text = if (micState.isMuted) "Muted" else micState.statusText,
+                text = if (micState.isMuted) "Muted" else if (micState.isStreaming) micState.statusText else "Mic Off",
                 color = Color.White,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold
@@ -403,35 +421,38 @@ fun XMicScreen() {
         }
 
         // Sliding Main & Settings Panels
+        val slideDur = if (reduceMotion) 0 else 460
+        val fadeDur = if (reduceMotion) 0 else 260
+
         val mainSlideX by animateDpAsState(
             targetValue = if (settingsOpen) (-90).dp else 0.dp,
-            animationSpec = tween(480, easing = FastOutSlowInEasing),
+            animationSpec = tween(slideDur, easing = FastOutSlowInEasing),
             label = "mainX"
         )
         val mainScale by animateFloatAsState(
-            targetValue = if (settingsOpen) 0.94f else 1f,
-            animationSpec = tween(480, easing = FastOutSlowInEasing),
+            targetValue = if (settingsOpen && !reduceMotion) 0.94f else 1f,
+            animationSpec = tween(slideDur, easing = FastOutSlowInEasing),
             label = "mainScale"
         )
         val mainAlpha by animateFloatAsState(
             targetValue = if (settingsOpen) 0f else 1f,
-            animationSpec = tween(300),
+            animationSpec = tween(fadeDur),
             label = "mainAlpha"
         )
 
         val settingsSlideX by animateDpAsState(
             targetValue = if (settingsOpen) 0.dp else 90.dp,
-            animationSpec = tween(480, easing = FastOutSlowInEasing),
+            animationSpec = tween(slideDur, easing = FastOutSlowInEasing),
             label = "settingsX"
         )
         val settingsScale by animateFloatAsState(
-            targetValue = if (settingsOpen) 1f else 0.94f,
-            animationSpec = tween(480, easing = FastOutSlowInEasing),
+            targetValue = if (settingsOpen || reduceMotion) 1f else 0.94f,
+            animationSpec = tween(slideDur, easing = FastOutSlowInEasing),
             label = "settingsScale"
         )
         val settingsAlpha by animateFloatAsState(
             targetValue = if (settingsOpen) 1f else 0f,
-            animationSpec = tween(300),
+            animationSpec = tween(fadeDur),
             label = "settingsAlpha"
         )
 
@@ -444,6 +465,8 @@ fun XMicScreen() {
             // MAIN CONTROLS PANEL
             if (mainAlpha > 0.01f) {
                 LiquidGlassPanel(
+                    simpleDesign = simpleDesign,
+                    glowAccent = glowColor,
                     modifier = Modifier
                         .fillMaxWidth()
                         .offset(x = mainSlideX)
@@ -457,7 +480,7 @@ fun XMicScreen() {
                     ) {
                         Text(
                             text = "X MIC · CONTROLS",
-                            color = Color.White.copy(alpha = 0.72f),
+                            color = Color.White.copy(alpha = 0.78f),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.6.sp
@@ -473,16 +496,15 @@ fun XMicScreen() {
 
                     Spacer(Modifier.height(16.dp))
 
-                    // Connect / Disconnect Row (1.2 : 1)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        LiquidGlassButton(
-                            text = if (micState.isStreaming) "Connected" else "Connect",
-                            primary = true,
-                            activeLive = micState.isStreaming,
-                            onClick = {
+                    // Single Combined Smart Toggle Button (On <-> Off)
+                    PowerToggleGlassButton(
+                        isOn = micState.isStreaming,
+                        reduceMotion = reduceMotion,
+                        simpleDesign = simpleDesign,
+                        onClick = {
+                            if (micState.isStreaming) {
+                                stopStream()
+                            } else {
                                 val port = manualPort.toIntOrNull() ?: XMicProtocol.DEFAULT_STREAM_PORT
                                 when (selectedTab) {
                                     ConnectionTab.WIFI_AUTO -> {
@@ -492,20 +514,13 @@ fun XMicScreen() {
                                     ConnectionTab.WIFI_TCP -> startWith(manualIp.trim(), port, TransportMode.WIFI_TCP)
                                     ConnectionTab.USB -> startWith("127.0.0.1", port, TransportMode.USB_ADB)
                                 }
-                            },
-                            modifier = Modifier.weight(1.2f)
-                        )
-                        LiquidGlassButton(
-                            text = "Disconnect",
-                            primary = false,
-                            onClick = { stopStream() },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                            }
+                        }
+                    )
 
                     Spacer(Modifier.height(14.dp))
 
-                    // Studio Mode Toggle Row
+                    // Studio Mode Row
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -519,6 +534,7 @@ fun XMicScreen() {
                         }
                         ElasticToggle(
                             checked = micState.profile == VoiceProfile.STUDIO_CLEAN,
+                            reduceMotion = reduceMotion,
                             onCheckedChange = { on ->
                                 MicStreamService.setProfile(if (on) VoiceProfile.STUDIO_CLEAN else VoiceProfile.RAW)
                             }
@@ -527,7 +543,7 @@ fun XMicScreen() {
 
                     HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
 
-                    // Noisy Mode Toggle Row
+                    // Noisy Mode Row
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -541,6 +557,7 @@ fun XMicScreen() {
                         }
                         ElasticToggle(
                             checked = micState.profile == VoiceProfile.NOISY_ROOM,
+                            reduceMotion = reduceMotion,
                             onCheckedChange = { on ->
                                 MicStreamService.setProfile(if (on) VoiceProfile.NOISY_ROOM else VoiceProfile.STUDIO_CLEAN)
                             }
@@ -550,7 +567,7 @@ fun XMicScreen() {
                     HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
                     Spacer(Modifier.height(12.dp))
 
-                    // Slider Header + Mute Button + %
+                    // Slider Header + Mute + %
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -572,10 +589,10 @@ fun XMicScreen() {
                                 modifier = Modifier
                                     .size(32.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (micState.isMuted) Color(0x38FF5050) else Color(0x1AFFFFFF))
+                                    .background(if (micState.isMuted) Color(0x38FF5050) else Color(0x1EFFFFFF))
                                     .border(
                                         1.dp,
-                                        if (micState.isMuted) Color(0x66FF6464) else Color(0x24FFFFFF),
+                                        if (micState.isMuted) Color(0x66FF6464) else Color(0x28FFFFFF),
                                         RoundedCornerShape(10.dp)
                                     )
                                     .clickable {
@@ -610,10 +627,10 @@ fun XMicScreen() {
 
                     Spacer(Modifier.height(10.dp))
 
-                    // Glossy White Pill Slider
                     GlossyPillSlider(
                         pct = sliderPct,
                         muted = micState.isMuted,
+                        simpleDesign = simpleDesign,
                         onPctChange = { newPct ->
                             sliderPct = newPct
                             val dbThreshold = -(newPct / 100f) * 60f
@@ -623,11 +640,11 @@ fun XMicScreen() {
 
                     Spacer(Modifier.height(8.dp))
 
-                    // Thin Live Voice Level Meter
+                    // Live Voice Meter
                     val vuTarget = if (micState.isStreaming && !micState.isMuted) {
                         ((micState.levelDb + 60f) / 60f).coerceIn(0f, 1f)
                     } else 0f
-                    val vuNorm by animateFloatAsState(vuTarget, tween(80), label = "vu")
+                    val vuNorm by animateFloatAsState(vuTarget, tween(if (reduceMotion) 0 else 75), label = "vu")
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -655,6 +672,8 @@ fun XMicScreen() {
             // SETTINGS PANEL
             if (settingsAlpha > 0.01f) {
                 LiquidGlassPanel(
+                    simpleDesign = simpleDesign,
+                    glowAccent = glowColor,
                     modifier = Modifier
                         .fillMaxWidth()
                         .offset(x = settingsSlideX)
@@ -671,7 +690,7 @@ fun XMicScreen() {
                                 modifier = Modifier
                                     .size(30.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.14f))
+                                    .background(Color.White.copy(alpha = 0.16f))
                                     .clickable { settingsOpen = false },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -685,7 +704,7 @@ fun XMicScreen() {
                             Spacer(Modifier.width(10.dp))
                             Text(
                                 text = "SETTINGS",
-                                color = Color.White.copy(alpha = 0.72f),
+                                color = Color.White.copy(alpha = 0.78f),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.6.sp
@@ -749,6 +768,7 @@ fun XMicScreen() {
                     Spacer(Modifier.height(8.dp))
                     HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
 
+                    // Reduce Motion
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -757,14 +777,15 @@ fun XMicScreen() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Dark appearance", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Reduces glare", color = Color.White.copy(alpha = 0.62f), fontSize = 11.5.sp)
+                            Text("Reduce motion", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Minimizes UI animations", color = Color.White.copy(alpha = 0.62f), fontSize = 11.5.sp)
                         }
-                        ElasticToggle(checked = darkAppearance, onCheckedChange = { darkAppearance = it })
+                        ElasticToggle(checked = reduceMotion, reduceMotion = reduceMotion, onCheckedChange = { reduceMotion = it })
                     }
 
                     HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
 
+                    // Simple Design
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -773,10 +794,10 @@ fun XMicScreen() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Show FPS", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Performance overlay", color = Color.White.copy(alpha = 0.62f), fontSize = 11.5.sp)
+                            Text("Simple design", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Clean flat minimal UI", color = Color.White.copy(alpha = 0.62f), fontSize = 11.5.sp)
                         }
-                        ElasticToggle(checked = showFps, onCheckedChange = { showFps = it })
+                        ElasticToggle(checked = simpleDesign, reduceMotion = reduceMotion, onCheckedChange = { simpleDesign = it })
                     }
 
                     HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
@@ -805,7 +826,7 @@ fun XMicScreen() {
         // Bottom-Right Floating Glass FAB (+ rotating 135°)
         val fabRotation by animateFloatAsState(
             targetValue = if (settingsOpen) 135f else 0f,
-            animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
+            animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
             label = "fabRot"
         )
         Box(
@@ -814,11 +835,11 @@ fun XMicScreen() {
                 .navigationBarsPadding()
                 .padding(end = 24.dp, bottom = 24.dp)
                 .size(58.dp)
-                .shadow(20.dp, CircleShape)
+                .shadow(if (simpleDesign) 0.dp else 20.dp, CircleShape)
                 .clip(CircleShape)
-                .background(Color(0x550B1420))
-                .background(Color(0x28FFFFFF))
-                .border(1.dp, Color(0x48FFFFFF), CircleShape)
+                .background(if (simpleDesign) Color(0xFF121620) else Color(0x66060911))
+                .background(if (simpleDesign) Color.Transparent else Color(0x28FFFFFF))
+                .border(1.dp, if (simpleDesign) Color(0xFF2A3142) else Color(0x52FFFFFF), CircleShape)
                 .clickable { settingsOpen = !settingsOpen },
             contentAlignment = Alignment.Center
         ) {
@@ -867,6 +888,7 @@ private fun ConnectionModeChip(
 private fun GlossyPillSlider(
     pct: Float,
     muted: Boolean,
+    simpleDesign: Boolean,
     onPctChange: (Float) -> Unit
 ) {
     val density = LocalDensity.current
@@ -897,11 +919,10 @@ private fun GlossyPillSlider(
                 .fillMaxWidth()
                 .height(40.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color(0x4D000000))
-                .border(BorderStroke(1.dp, Color(0x14FFFFFF)), RoundedCornerShape(20.dp)),
+                .background(Color(0x54000000))
+                .border(BorderStroke(1.dp, Color(0x1AFFFFFF)), RoundedCornerShape(20.dp)),
             contentAlignment = Alignment.CenterStart
         ) {
-            // Glossy White Liquid Fill
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
@@ -909,27 +930,29 @@ private fun GlossyPillSlider(
                     .alpha(if (muted) 0.35f else 1f)
                     .clip(RoundedCornerShape(20.dp))
                     .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color(0xFFFFFFFF), Color(0xFFF4F7FB), Color(0xFFDBE3EC))
-                        )
+                        if (simpleDesign) {
+                            Brush.verticalGradient(listOf(Color.White, Color.White))
+                        } else {
+                            Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF4F7FB), Color(0xFFDBE3EC)))
+                        }
                     )
             ) {
-                // Top Specular Shine Arc
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(17.dp)
-                        .padding(horizontal = 2.dp, vertical = 2.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(Color(0xF2FFFFFF), Color(0x4DFFFFFF), Color.Transparent)
+                if (!simpleDesign) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(17.dp)
+                            .padding(horizontal = 2.dp, vertical = 2.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(Color(0xF2FFFFFF), Color(0x4DFFFFFF), Color.Transparent)
+                                )
                             )
-                        )
-                )
+                    )
+                }
             }
 
-            // Mic icon inside pill (dark ink when covered > 12%, white otherwise)
             Icon(
                 imageVector = Icons.Rounded.Mic,
                 contentDescription = null,
@@ -939,7 +962,6 @@ private fun GlossyPillSlider(
                     .size(18.dp)
             )
         }
-        // Keep totalWidthPx used cleanly without warning
         if (totalWidthPx < 0f) Spacer(Modifier.width(0.dp))
     }
 }

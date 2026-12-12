@@ -3,25 +3,34 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="X Mic"
         Icon="Assets/xmic.ico"
-        Width="490"
-        Height="680"
-        MinWidth="440"
-        MinHeight="620"
+        Width="480"
+        Height="670"
+        MinWidth="430"
+        MinHeight="610"
         WindowStartupLocation="CenterScreen"
-        Background="#0B1420"
+        Background="#04060A"
         Foreground="White"
-        FontFamily="Segoe UI">
+        FontFamily="pack://application:,,,/Assets/Fonts/#Google Sans">
 
     <Window.Resources>
-        <!-- Reusable Liquid Glass Button -->
+        <LinearGradientBrush x:Key="PowerOffGlassBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#E0EF4444" Offset="0"/>
+            <GradientStop Color="#E0991B1B" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="PowerOnGlassBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#E034C759" Offset="0"/>
+            <GradientStop Color="#E015803D" Offset="1"/>
+        </LinearGradientBrush>
+
+        <!-- Liquid Glass Button -->
         <Style x:Key="GlassBtn" TargetType="Button">
-            <Setter Property="Background" Value="#1EFFFFFF"/>
+            <Setter Property="Background" Value="#22FFFFFF"/>
             <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderBrush" Value="#36FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#48FFFFFF"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="16,13"/>
-            <Setter Property="FontSize" Value="14.5"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="16,14"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
             <Setter Property="RenderTransform">
@@ -34,14 +43,13 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="16"
+                                CornerRadius="18"
                                 ClipToBounds="True">
                             <Grid>
-                                <!-- Top specular glass shine -->
-                                <Border VerticalAlignment="Top" Height="20" CornerRadius="15,15,0,0" IsHitTestVisible="False">
+                                <Border x:Name="Shine" VerticalAlignment="Top" Height="22" CornerRadius="17,17,0,0" IsHitTestVisible="False">
                                     <Border.Background>
                                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Color="#45FFFFFF" Offset="0"/>
+                                            <GradientStop Color="#58FFFFFF" Offset="0"/>
                                             <GradientStop Color="#00FFFFFF" Offset="1"/>
                                         </LinearGradientBrush>
                                     </Border.Background>
@@ -51,7 +59,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#66FFFFFF"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#88FFFFFF"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter Property="RenderTransform">
@@ -64,7 +72,7 @@
             </Setter>
         </Style>
 
-        <!-- Elastic iOS Liquid Glass Toggle -->
+        <!-- Elastic iOS Toggle -->
         <Style x:Key="ElasticToggle" TargetType="CheckBox">
             <Setter Property="Width" Value="51"/>
             <Setter Property="Height" Value="31"/>
@@ -95,9 +103,9 @@
                                     <BeginStoryboard>
                                         <Storyboard>
                                             <DoubleAnimation Storyboard.TargetName="KnobX" Storyboard.TargetProperty="X"
-                                                             To="20" Duration="0:0:0.38">
+                                                             To="20" Duration="0:0:0.35">
                                                 <DoubleAnimation.EasingFunction>
-                                                    <BackEase EasingMode="EaseOut" Amplitude="0.45"/>
+                                                    <BackEase EasingMode="EaseOut" Amplitude="0.4"/>
                                                 </DoubleAnimation.EasingFunction>
                                             </DoubleAnimation>
                                         </Storyboard>
@@ -107,9 +115,9 @@
                                     <BeginStoryboard>
                                         <Storyboard>
                                             <DoubleAnimation Storyboard.TargetName="KnobX" Storyboard.TargetProperty="X"
-                                                             To="0" Duration="0:0:0.32">
+                                                             To="0" Duration="0:0:0.28">
                                                 <DoubleAnimation.EasingFunction>
-                                                    <BackEase EasingMode="EaseOut" Amplitude="0.35"/>
+                                                    <BackEase EasingMode="EaseOut" Amplitude="0.3"/>
                                                 </DoubleAnimation.EasingFunction>
                                             </DoubleAnimation>
                                         </Storyboard>
@@ -124,22 +132,36 @@
     </Window.Resources>
 
     <Grid x:Name="RootGrid">
-        <!-- 1. Atmospheric Background + Vignette -->
-        <Grid x:Name="BackdropLayer">
-            <Image x:Name="BgImage" Source="Assets/bg_glass.jpg" Stretch="UniformToFill"/>
-            <Border x:Name="DarkOverlay" Background="#28040E24"/>
-        </Grid>
+        <!-- 1. Gradient Black Background + Dynamic Bottom Glow (Red when Off, Green when On) -->
+        <Grid x:Name="GlowBackdrop">
+            <Grid.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#030508" Offset="0"/>
+                    <GradientStop Color="#090D16" Offset="0.58"/>
+                    <GradientStop Color="#04060B" Offset="1"/>
+                </LinearGradientBrush>
+            </Grid.Background>
 
-        <!-- FPS Performance Overlay -->
-        <TextBlock x:Name="FpsText"
-                   Text="60 FPS"
-                   HorizontalAlignment="Right"
-                   VerticalAlignment="Top"
-                   Margin="0,14,16,0"
-                   FontSize="10"
-                   FontWeight="Bold"
-                   Foreground="#88FFFFFF"
-                   IsHitTestVisible="False"/>
+            <!-- Glowing light rising from the bottom -->
+            <Ellipse x:Name="BottomGlow"
+                     Width="560"
+                     Height="360"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Bottom"
+                     Margin="0,0,0,-165"
+                     IsHitTestVisible="False">
+                <Ellipse.Effect>
+                    <BlurEffect Radius="85"/>
+                </Ellipse.Effect>
+                <Ellipse.Fill>
+                    <RadialGradientBrush>
+                        <GradientStop x:Name="GlowCoreStop" Color="#CCEF4444" Offset="0"/>
+                        <GradientStop x:Name="GlowMidStop" Color="#55EF4444" Offset="0.48"/>
+                        <GradientStop x:Name="GlowEdgeStop" Color="#00EF4444" Offset="1"/>
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+            </Ellipse>
+        </Grid>
 
         <!-- Top-Left Floating Mini Glass Pill -->
         <Border x:Name="MiniPill"
@@ -147,257 +169,304 @@
                 VerticalAlignment="Top"
                 Margin="24,24,0,0"
                 CornerRadius="22"
-                BorderBrush="#40FFFFFF"
+                BorderBrush="#48FFFFFF"
                 BorderThickness="1"
                 Padding="16,11">
             <Border.Background>
-                <SolidColorBrush Color="#24FFFFFF"/>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#2CFFFFFF" Offset="0"/>
+                    <GradientStop Color="#14FFFFFF" Offset="1"/>
+                </LinearGradientBrush>
             </Border.Background>
             <Border.Effect>
-                <DropShadowEffect Color="#000000" BlurRadius="20" ShadowDepth="4" Opacity="0.28"/>
+                <DropShadowEffect Color="#000000" BlurRadius="22" ShadowDepth="5" Opacity="0.35"/>
             </Border.Effect>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#94A3B8" Margin="0,0,10,0">
+                <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#FF7B7B" Margin="0,0,10,0">
                     <Ellipse.RenderTransformOrigin>0.5,0.5</Ellipse.RenderTransformOrigin>
                     <Ellipse.RenderTransform>
                         <ScaleTransform x:Name="DotScale" ScaleX="1" ScaleY="1"/>
                     </Ellipse.RenderTransform>
                 </Ellipse>
-                <TextBlock x:Name="StatusText" Text="System ready" FontSize="12.5" FontWeight="Bold" Foreground="White"/>
+                <TextBlock x:Name="StatusText" Text="Mic Off" FontSize="12.5" FontWeight="Bold" Foreground="White"/>
             </StackPanel>
         </Border>
 
-        <!-- Center Sliding Panels Container -->
+        <!-- Center Sliding Panels -->
         <Grid VerticalAlignment="Center" HorizontalAlignment="Center" Width="400">
+
             <!-- MAIN CONTROLS PANEL -->
-            <Border x:Name="MainPanel"
-                    CornerRadius="28"
-                    BorderBrush="{StaticResource GlassRimBrush}"
-                    BorderThickness="1"
-                    Padding="24,22"
-                    RenderTransformOrigin="0.5,0.5">
-                <Border.Background>
-                    <SolidColorBrush Color="#22101A2B"/>
-                </Border.Background>
-                <Border.Effect>
-                    <DropShadowEffect Color="#000000" BlurRadius="34" ShadowDepth="10" Opacity="0.45"/>
-                </Border.Effect>
-                <Border.RenderTransform>
+            <Grid x:Name="MainPanel" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform>
                     <TransformGroup>
                         <ScaleTransform x:Name="MainPanelScale" ScaleX="1" ScaleY="1"/>
                         <TranslateTransform x:Name="MainPanelX" X="0"/>
                     </TransformGroup>
-                </Border.RenderTransform>
+                </Grid.RenderTransform>
 
-                <StackPanel>
-                    <!-- Panel Header -->
-                    <Grid Margin="0,0,0,18">
-                        <TextBlock Text="X MIC · CONTROLS" FontSize="11" FontWeight="Bold" Foreground="#B3FFFFFF" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="DriverPillText" Text="Virtual Mic Ready" FontSize="11" FontWeight="SemiBold" Foreground="#CC7DFFB0" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    </Grid>
+                <!-- Real Blurred Refraction Backdrop clipped to Panel -->
+                <Border x:Name="MainGlassBackdrop" CornerRadius="28" ClipToBounds="True" IsHitTestVisible="False">
+                    <Border.Background>
+                        <VisualBrush Visual="{Binding ElementName=GlowBackdrop}" Stretch="None" AlignmentX="Center" AlignmentY="Center"/>
+                    </Border.Background>
+                    <Border.Effect>
+                        <BlurEffect Radius="44"/>
+                    </Border.Effect>
+                </Border>
 
-                    <!-- Connect / Disconnect 1.2fr : 1fr -->
-                    <Grid Margin="0,0,0,18">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="1.2*"/>
-                            <ColumnDefinition Width="10"/>
-                            <ColumnDefinition Width="1*"/>
-                        </Grid.ColumnDefinitions>
-                        <Button x:Name="BtnConnect" Grid.Column="0" Content="Connect" Style="{StaticResource GlassBtn}" Background="{StaticResource PrimaryGlassBrush}" BorderBrush="#8CA0BEFF" Click="BtnConnect_Click"/>
-                        <Button x:Name="BtnDisconnect" Grid.Column="2" Content="Disconnect" Style="{StaticResource GlassBtn}" Click="BtnDisconnect_Click"/>
-                    </Grid>
+                <!-- Specular Glass Surface & Rim -->
+                <Border x:Name="MainGlassSurface"
+                        CornerRadius="28"
+                        BorderThickness="1"
+                        Padding="24,22">
+                    <Border.BorderBrush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#78FFFFFF" Offset="0"/>
+                            <GradientStop Color="#1CFFFFFF" Offset="0.55"/>
+                            <GradientStop Color="#48FFFFFF" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.BorderBrush>
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#2CFFFFFF" Offset="0"/>
+                            <GradientStop Color="#12FFFFFF" Offset="0.5"/>
+                            <GradientStop Color="#1CFFFFFF" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <Border.Effect>
+                        <DropShadowEffect Color="#000000" BlurRadius="36" ShadowDepth="10" Opacity="0.5"/>
+                    </Border.Effect>
 
-                    <!-- Studio Mode Row -->
-                    <Grid Margin="0,0,0,4" Height="54">
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Studio mode" FontSize="14.5" FontWeight="SemiBold" Foreground="White"/>
-                            <TextBlock Text="Clean studio acoustics" FontSize="11.5" Foreground="#9EEEEEFF" Margin="0,2,0,0"/>
-                        </StackPanel>
-                        <CheckBox x:Name="ToggleStudio" Style="{StaticResource ElasticToggle}" HorizontalAlignment="Right" VerticalAlignment="Center" IsChecked="True" Checked="ToggleStudio_Changed" Unchecked="ToggleStudio_Changed"/>
-                    </Grid>
+                    <StackPanel>
+                        <!-- Header -->
+                        <Grid Margin="0,0,0,18">
+                            <TextBlock Text="X MIC · CONTROLS" FontSize="11" FontWeight="Bold" Foreground="#C8FFFFFF" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="DriverPillText" Text="Virtual Mic Ready" FontSize="11" FontWeight="SemiBold" Foreground="#CC7DFFB0" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
 
-                    <Border Height="1" Background="#1AFFFFFF" Margin="0,2,0,2"/>
+                        <!-- Single Combined Smart Toggle Button (On <-> Off) -->
+                        <Button x:Name="BtnPower"
+                                Content="Turn Mic On"
+                                Style="{StaticResource GlassBtn}"
+                                Background="{StaticResource PowerOffGlassBrush}"
+                                BorderBrush="#88FCA5A5"
+                                Margin="0,0,0,18"
+                                Click="BtnPower_Click"/>
 
-                    <!-- Noisy Mode Row -->
-                    <Grid Margin="0,0,0,4" Height="54">
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Noisy mode" FontSize="14.5" FontWeight="SemiBold" Foreground="White"/>
-                            <TextBlock Text="Enhance in loud places" FontSize="11.5" Foreground="#9EEEEEFF" Margin="0,2,0,0"/>
-                        </StackPanel>
-                        <CheckBox x:Name="ToggleNoisy" Style="{StaticResource ElasticToggle}" HorizontalAlignment="Right" VerticalAlignment="Center" IsChecked="False" Checked="ToggleNoisy_Changed" Unchecked="ToggleNoisy_Changed"/>
-                    </Grid>
+                        <!-- Studio Mode Row -->
+                        <Grid Margin="0,0,0,4" Height="54">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Studio mode" FontSize="14.5" FontWeight="SemiBold" Foreground="White"/>
+                                <TextBlock Text="Clean studio acoustics" FontSize="11.5" Foreground="#9EEEEEFF" Margin="0,2,0,0"/>
+                            </StackPanel>
+                            <CheckBox x:Name="ToggleStudio" Style="{StaticResource ElasticToggle}" HorizontalAlignment="Right" VerticalAlignment="Center" IsChecked="True" Checked="ToggleStudio_Changed" Unchecked="ToggleStudio_Changed"/>
+                        </Grid>
 
-                    <Border Height="1" Background="#1AFFFFFF" Margin="0,2,0,12"/>
+                        <Border Height="1" Background="#1CFFFFFF" Margin="0,2,0,2"/>
 
-                    <!-- Mic Sensitivity / Gain Slider Header -->
-                    <Grid Margin="0,0,0,12">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Path Data="M9,2 A3,3 0 0,1 15,5 L15,12 A3,3 0 0,1 9,15 Z M5,11 A7,7 0 0,0 19,11 M12,18 L12,22"
-                                  Stroke="#CCFFFFFF" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                  Width="16" Height="16" Stretch="Uniform" Margin="0,0,8,0"/>
-                            <TextBlock Text="PC Gain / Level" FontSize="14.5" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <Button x:Name="MuteBtn" Width="32" Height="32" Cursor="Hand" Click="MuteBtn_Click" Margin="0,0,10,0">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border x:Name="MuteBox" CornerRadius="10" Background="#1AFFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1">
-                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                        </Border>
-                                    </ControlTemplate>
-                                </Button.Template>
-                                <TextBlock x:Name="MuteBtnText" Text="ON" FontSize="10" FontWeight="Bold" Foreground="White"/>
-                            </Button>
-                            <TextBlock x:Name="SliderValText" Text="85%" FontSize="13" FontWeight="Bold" Foreground="#E0FFFFFF" VerticalAlignment="Center" MinWidth="36" TextAlignment="Right"/>
-                        </StackPanel>
-                    </Grid>
+                        <!-- Noisy Mode Row -->
+                        <Grid Margin="0,0,0,4" Height="54">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Noisy mode" FontSize="14.5" FontWeight="SemiBold" Foreground="White"/>
+                                <TextBlock Text="Enhance in loud places" FontSize="11.5" Foreground="#9EEEEEFF" Margin="0,2,0,0"/>
+                            </StackPanel>
+                            <CheckBox x:Name="ToggleNoisy" Style="{StaticResource ElasticToggle}" HorizontalAlignment="Right" VerticalAlignment="Center" IsChecked="False" Checked="ToggleNoisy_Changed" Unchecked="ToggleNoisy_Changed"/>
+                        </Grid>
 
-                    <!-- Exact Glossy White Pill Slider -->
-                    <Grid x:Name="SliderTrackHost"
-                          Height="40"
-                          Cursor="Hand"
-                          MouseLeftButtonDown="Slider_MouseDown"
-                          MouseMove="Slider_MouseMove"
-                          MouseLeftButtonUp="Slider_MouseUp">
-                        <Border x:Name="SliderTrack" CornerRadius="20" Background="#4D000000" BorderBrush="#14FFFFFF" BorderThickness="1" ClipToBounds="True">
-                            <Grid>
-                                <!-- Glossy White Fill -->
-                                <Border x:Name="SliderFill"
-                                        HorizontalAlignment="Left"
-                                        Width="280"
-                                        CornerRadius="20"
-                                        Background="{StaticResource SliderWhiteFillBrush}">
-                                    <!-- Top Liquid Specular Shine -->
-                                    <Border VerticalAlignment="Top" Height="16" Margin="2,2,2,0" CornerRadius="16" IsHitTestVisible="False">
+                        <Border Height="1" Background="#1CFFFFFF" Margin="0,2,0,12"/>
+
+                        <!-- Gain Slider Header + Mute -->
+                        <Grid Margin="0,0,0,12">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Data="M9,2 A3,3 0 0,1 15,5 L15,12 A3,3 0 0,1 9,15 Z M5,11 A7,7 0 0,0 19,11 M12,18 L12,22"
+                                      Stroke="#CCFFFFFF" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Width="16" Height="16" Stretch="Uniform" Margin="0,0,8,0"/>
+                                <TextBlock Text="PC Gain / Level" FontSize="14.5" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button x:Name="MuteBtn" Width="32" Height="32" Cursor="Hand" Click="MuteBtn_Click" Margin="0,0,10,0">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border CornerRadius="10" Background="#20FFFFFF" BorderBrush="#30FFFFFF" BorderThickness="1">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <TextBlock x:Name="MuteBtnText" Text="ON" FontSize="10" FontWeight="Bold" Foreground="White"/>
+                                </Button>
+                                <TextBlock x:Name="SliderValText" Text="85%" FontSize="13" FontWeight="Bold" Foreground="#E8FFFFFF" VerticalAlignment="Center" MinWidth="36" TextAlignment="Right"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Glossy White Pill Slider -->
+                        <Grid x:Name="SliderTrackHost"
+                              Height="40"
+                              Cursor="Hand"
+                              MouseLeftButtonDown="Slider_MouseDown"
+                              MouseMove="Slider_MouseMove"
+                              MouseLeftButtonUp="Slider_MouseUp">
+                            <Border x:Name="SliderTrack" CornerRadius="20" Background="#54000000" BorderBrush="#1AFFFFFF" BorderThickness="1" ClipToBounds="True">
+                                <Grid>
+                                    <Border x:Name="SliderFill"
+                                            HorizontalAlignment="Left"
+                                            Width="280"
+                                            CornerRadius="20">
                                         <Border.Background>
                                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                <GradientStop Color="#F2FFFFFF" Offset="0"/>
-                                                <GradientStop Color="#4DFFFFFF" Offset="0.6"/>
-                                                <GradientStop Color="#00FFFFFF" Offset="1"/>
+                                                <GradientStop Color="#FFFFFFFF" Offset="0"/>
+                                                <GradientStop Color="#FFF4F7FB" Offset="0.55"/>
+                                                <GradientStop Color="#FFDBE3EC" Offset="1"/>
                                             </LinearGradientBrush>
                                         </Border.Background>
+                                        <Border VerticalAlignment="Top" Height="16" Margin="2,2,2,0" CornerRadius="16" IsHitTestVisible="False">
+                                            <Border.Background>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                    <GradientStop Color="#F2FFFFFF" Offset="0"/>
+                                                    <GradientStop Color="#4DFFFFFF" Offset="0.6"/>
+                                                    <GradientStop Color="#00FFFFFF" Offset="1"/>
+                                                </LinearGradientBrush>
+                                            </Border.Background>
+                                        </Border>
                                     </Border>
-                                </Border>
-                                <!-- Mic Icon inside Pill -->
-                                <Path x:Name="SliderMicIcon"
-                                      HorizontalAlignment="Left"
-                                      VerticalAlignment="Center"
-                                      Margin="14,0,0,0"
-                                      Data="M9,2 A3,3 0 0,1 15,5 L15,12 A3,3 0 0,1 9,15 Z M5,11 A7,7 0 0,0 19,11 M12,18 L12,22"
-                                      Stroke="#BF14141E" StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                      Width="16" Height="16" Stretch="Uniform" IsHitTestVisible="False"/>
-                            </Grid>
+                                    <Path x:Name="SliderMicIcon"
+                                          HorizontalAlignment="Left"
+                                          VerticalAlignment="Center"
+                                          Margin="14,0,0,0"
+                                          Data="M9,2 A3,3 0 0,1 15,5 L15,12 A3,3 0 0,1 9,15 Z M5,11 A7,7 0 0,0 19,11 M12,18 L12,22"
+                                          Stroke="#BF14141E" StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          Width="16" Height="16" Stretch="Uniform" IsHitTestVisible="False"/>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <!-- Thin Live Voice Meter -->
+                        <Border Background="#20FFFFFF" CornerRadius="3" Height="5" Margin="0,10,0,0" ClipToBounds="True">
+                            <Border x:Name="VuFill" HorizontalAlignment="Left" Width="0" CornerRadius="3" Background="#7DFFB0"/>
                         </Border>
-                    </Grid>
+                    </StackPanel>
+                </Border>
+            </Grid>
 
-                    <!-- Thin Live Voice Meter -->
-                    <Border Background="#20FFFFFF" CornerRadius="3" Height="5" Margin="0,10,0,0" ClipToBounds="True">
-                        <Border x:Name="VuFill" HorizontalAlignment="Left" Width="0" CornerRadius="3" Background="#7DFFB0"/>
-                    </Border>
-                </StackPanel>
-            </Border>
-
-            <!-- SLIDING SETTINGS PANEL -->
-            <Border x:Name="SettingsPanel"
-                    CornerRadius="28"
-                    BorderBrush="{StaticResource GlassRimBrush}"
-                    BorderThickness="1"
-                    Padding="24,22"
-                    Opacity="0"
-                    IsHitTestVisible="False"
-                    RenderTransformOrigin="0.5,0.5">
-                <Border.Background>
-                    <SolidColorBrush Color="#22101A2B"/>
-                </Border.Background>
-                <Border.Effect>
-                    <DropShadowEffect Color="#000000" BlurRadius="34" ShadowDepth="10" Opacity="0.45"/>
-                </Border.Effect>
-                <Border.RenderTransform>
+            <!-- SETTINGS PANEL -->
+            <Grid x:Name="SettingsPanel" Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform>
                     <TransformGroup>
                         <ScaleTransform x:Name="SettingsPanelScale" ScaleX="0.94" ScaleY="0.94"/>
                         <TranslateTransform x:Name="SettingsPanelX" X="90"/>
                     </TransformGroup>
-                </Border.RenderTransform>
+                </Grid.RenderTransform>
 
-                <StackPanel>
-                    <!-- Header with Circular Back Button -->
-                    <Grid Margin="0,0,0,18">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="BackBtn" Width="30" Height="30" Cursor="Hand" Click="BackBtn_Click" Margin="0,0,10,0">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border CornerRadius="15" Background="#20FFFFFF">
-                                            <Path Data="M19,12 L5,12 M12,19 L5,12 L12,5" Stroke="White" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="14" Height="14" Stretch="Uniform"/>
-                                        </Border>
-                                    </ControlTemplate>
-                                </Button.Template>
-                            </Button>
-                            <TextBlock Text="SETTINGS" FontSize="11" FontWeight="Bold" Foreground="#B3FFFFFF" VerticalAlignment="Center"/>
-                        </StackPanel>
-                        <TextBlock Text="X Mic v1.0" FontSize="11" FontWeight="SemiBold" Foreground="#99FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    </Grid>
+                <Border x:Name="SettingsGlassBackdrop" CornerRadius="28" ClipToBounds="True" IsHitTestVisible="False">
+                    <Border.Background>
+                        <VisualBrush Visual="{Binding ElementName=GlowBackdrop}" Stretch="None" AlignmentX="Center" AlignmentY="Center"/>
+                    </Border.Background>
+                    <Border.Effect>
+                        <BlurEffect Radius="44"/>
+                    </Border.Effect>
+                </Border>
 
-                    <!-- Connection Mode Pills -->
-                    <UniformGrid Columns="3" Margin="0,0,0,12">
-                        <Button x:Name="SegWifiUdp" Content="Wi-Fi Auto" Style="{StaticResource GlassBtn}" Padding="8,9" FontSize="12" Background="#BF6E9BFF" Margin="0,0,4,0" Click="SegWifiUdp_Click"/>
-                        <Button x:Name="SegWifiTcp" Content="Wi-Fi TCP" Style="{StaticResource GlassBtn}" Padding="8,9" FontSize="12" Margin="2,0,2,0" Click="SegWifiTcp_Click"/>
-                        <Button x:Name="SegUsb" Content="USB (ADB)" Style="{StaticResource GlassBtn}" Padding="8,9" FontSize="12" Margin="4,0,0,0" Click="SegUsb_Click"/>
-                    </UniformGrid>
+                <Border x:Name="SettingsGlassSurface"
+                        CornerRadius="28"
+                        BorderThickness="1"
+                        Padding="24,22">
+                    <Border.BorderBrush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#78FFFFFF" Offset="0"/>
+                            <GradientStop Color="#1CFFFFFF" Offset="0.55"/>
+                            <GradientStop Color="#48FFFFFF" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.BorderBrush>
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#2CFFFFFF" Offset="0"/>
+                            <GradientStop Color="#12FFFFFF" Offset="0.5"/>
+                            <GradientStop Color="#1CFFFFFF" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <Border.Effect>
+                        <DropShadowEffect Color="#000000" BlurRadius="36" ShadowDepth="10" Opacity="0.5"/>
+                    </Border.Effect>
 
-                    <!-- Port Input -->
-                    <Grid Margin="0,0,0,12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="Receiver Port" FontSize="12.5" FontWeight="SemiBold" Foreground="#CCFFFFFF" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                        <TextBox x:Name="PortBox" Grid.Column="1" Text="5155" Height="34" VerticalContentAlignment="Center" Padding="12,0"
-                                 Background="#40000000" Foreground="White" BorderBrush="#2EFFFFFF" BorderThickness="1"/>
-                    </Grid>
+                    <StackPanel>
+                        <!-- Header -->
+                        <Grid Margin="0,0,0,18">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="BackBtn" Width="30" Height="30" Cursor="Hand" Click="BackBtn_Click" Margin="0,0,10,0">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border CornerRadius="15" Background="#24FFFFFF">
+                                                <Path Data="M19,12 L5,12 M12,19 L5,12 L12,5" Stroke="White" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="14" Height="14" Stretch="Uniform"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                                <TextBlock Text="SETTINGS" FontSize="11" FontWeight="Bold" Foreground="#C8FFFFFF" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <TextBlock Text="X Mic v1.0" FontSize="11" FontWeight="SemiBold" Foreground="#99FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
 
-                    <Border Height="1" Background="#1AFFFFFF" Margin="0,0,0,4"/>
+                        <!-- Connection Mode Pills -->
+                        <UniformGrid Columns="3" Margin="0,0,0,12">
+                            <Button x:Name="SegWifiUdp" Content="Wi-Fi Auto" Style="{StaticResource GlassBtn}" Padding="8,9" FontSize="12" Background="#BF6E9BFF" Margin="0,0,4,0" Click="SegWifiUdp_Click"/>
+                            <Button x:Name="SegWifiTcp" Content="Wi-Fi TCP" Style="{StaticResource GlassBtn}" Padding="8,9" FontSize="12" Margin="2,0,2,0" Click="SegWifiTcp_Click"/>
+                            <Button x:Name="SegUsb" Content="USB (ADB)" Style="{StaticResource GlassBtn}" Padding="8,9" FontSize="12" Margin="4,0,0,0" Click="SegUsb_Click"/>
+                        </UniformGrid>
 
-                    <!-- Dark Appearance Row -->
-                    <Grid Height="50">
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Dark appearance" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
-                            <TextBlock Text="Reduces glare" FontSize="11.5" Foreground="#9EEEEEFF"/>
-                        </StackPanel>
-                        <CheckBox x:Name="ToggleDark" Style="{StaticResource ElasticToggle}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="ToggleDark_Changed" Unchecked="ToggleDark_Changed"/>
-                    </Grid>
+                        <!-- Port Input -->
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Receiver Port" FontSize="12.5" FontWeight="SemiBold" Foreground="#CCFFFFFF" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <TextBox x:Name="PortBox" Grid.Column="1" Text="5155" Height="34" VerticalContentAlignment="Center" Padding="12,0"
+                                     Background="#48000000" Foreground="White" BorderBrush="#32FFFFFF" BorderThickness="1"/>
+                        </Grid>
 
-                    <Border Height="1" Background="#1AFFFFFF" Margin="0,2,0,2"/>
+                        <Border Height="1" Background="#1CFFFFFF" Margin="0,0,0,4"/>
 
-                    <!-- Show FPS Row -->
-                    <Grid Height="50">
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Show FPS" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
-                            <TextBlock Text="Performance overlay" FontSize="11.5" Foreground="#9EEEEEFF"/>
-                        </StackPanel>
-                        <CheckBox x:Name="ToggleFps" Style="{StaticResource ElasticToggle}" HorizontalAlignment="Right" VerticalAlignment="Center" IsChecked="True" Checked="ToggleFps_Changed" Unchecked="ToggleFps_Changed"/>
-                    </Grid>
+                        <!-- Reduce Motion Row -->
+                        <Grid Height="50">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Reduce motion" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
+                                <TextBlock Text="Minimizes UI animations" FontSize="11.5" Foreground="#9EEEEEFF"/>
+                            </StackPanel>
+                            <CheckBox x:Name="ToggleReduceMotion" Style="{StaticResource ElasticToggle}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="ToggleReduceMotion_Changed" Unchecked="ToggleReduceMotion_Changed"/>
+                        </Grid>
 
-                    <!-- Silent Driver Install (only visible if missing) -->
-                    <Button x:Name="BtnInstallDriver"
-                            Visibility="Collapsed"
-                            Content="Install Virtual Mic Driver"
-                            Style="{StaticResource GlassBtn}"
-                            Background="{StaticResource PrimaryGlassBrush}"
-                            Margin="0,10,0,0"
-                            Click="BtnInstallDriver_Click"/>
+                        <Border Height="1" Background="#1CFFFFFF" Margin="0,2,0,2"/>
 
-                    <!-- Developer Credits -->
-                    <Border BorderBrush="#1AFFFFFF" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,12,0,0">
-                        <StackPanel HorizontalAlignment="Center">
-                            <TextBlock Text="Developed by Xyous · Open Source (MIT)" FontSize="11" FontWeight="SemiBold" Foreground="#CCFFFFFF" HorizontalAlignment="Center"/>
-                            <TextBlock Text="IG: @dwv4.life  ·  Discord: @xyous" FontSize="11" Foreground="#FF7DD3FC" HorizontalAlignment="Center" Margin="0,2,0,0"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </Border>
+                        <!-- Simple Design Row -->
+                        <Grid Height="50">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Simple design" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
+                                <TextBlock Text="Clean flat minimal UI" FontSize="11.5" Foreground="#9EEEEEFF"/>
+                            </StackPanel>
+                            <CheckBox x:Name="ToggleSimpleDesign" Style="{StaticResource ElasticToggle}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="ToggleSimpleDesign_Changed" Unchecked="ToggleSimpleDesign_Changed"/>
+                        </Grid>
+
+                        <!-- Silent Driver Install (only visible if missing) -->
+                        <Button x:Name="BtnInstallDriver"
+                                Visibility="Collapsed"
+                                Content="Install Virtual Mic Driver"
+                                Style="{StaticResource GlassBtn}"
+                                Background="#D83B82F6"
+                                Margin="0,10,0,0"
+                                Click="BtnInstallDriver_Click"/>
+
+                        <!-- Developer Credits -->
+                        <Border BorderBrush="#1CFFFFFF" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,12,0,0">
+                            <StackPanel HorizontalAlignment="Center">
+                                <TextBlock Text="Developed by Xyous · Open Source (MIT)" FontSize="11" FontWeight="SemiBold" Foreground="#CCFFFFFF" HorizontalAlignment="Center"/>
+                                <TextBlock Text="IG: @dwv4.life  ·  Discord: @xyous" FontSize="11" Foreground="#FF7DD3FC" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </Grid>
 
-        <!-- Bottom-Right Floating Glass FAB (+) rotating 135° -->
+        <!-- Bottom-Right Floating Glass FAB (+) -->
         <Button x:Name="FabBtn"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Bottom"
@@ -407,9 +476,9 @@
                 Click="FabBtn_Click">
             <Button.Template>
                 <ControlTemplate TargetType="Button">
-                    <Border CornerRadius="29" Background="#28FFFFFF" BorderBrush="#48FFFFFF" BorderThickness="1">
+                    <Border x:Name="FabBorder" CornerRadius="29" Background="#2CFFFFFF" BorderBrush="#52FFFFFF" BorderThickness="1">
                         <Border.Effect>
-                            <DropShadowEffect Color="#000000" BlurRadius="22" ShadowDepth="5" Opacity="0.38"/>
+                            <DropShadowEffect Color="#000000" BlurRadius="22" ShadowDepth="5" Opacity="0.4"/>
                         </Border.Effect>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>

@@ -16,7 +16,9 @@
 
   <ItemGroup>
     <Resource Include="Assets\xmic.ico" />
-    <Resource Include="Assets\bg_glass.jpg" />
+    <Resource Include="Assets\Fonts\GoogleSans-StaticReg.ttf" />
+    <Resource Include="Assets\Fonts\GoogleSans-StaticMed.ttf" />
+    <Resource Include="Assets\Fonts\GoogleSans-StaticBold.ttf" />
   </ItemGroup>
 
 </Project>
