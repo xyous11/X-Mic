@@ -47,7 +47,7 @@ data class MicState(
     val isMuted: Boolean = false,
     val levelDb: Float = AudioProcessor.MIN_DB,
     val gateOpen: Boolean = false,
-    val sensitivityDb: Float = -42f,
+    val sensitivityDb: Float = -52f,
     val gain: Float = 1.0f,
     val profile: VoiceProfile = VoiceProfile.STUDIO_CLEAN,
     val statusText: String = "Ready",
@@ -126,7 +126,7 @@ class MicStreamService : Service() {
             ).coerceAtLeast(frameSamples * 2 * 4)
 
             val recorder = AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                MediaRecorder.AudioSource.MIC,
                 sampleRate,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,
@@ -139,13 +139,6 @@ class MicStreamService : Service() {
                 stopSelf()
                 return@launch
             }
-
-            val noiseSuppressor = if (NoiseSuppressor.isAvailable()) {
-                runCatching { NoiseSuppressor.create(recorder.audioSessionId)?.apply { enabled = true } }.getOrNull()
-            } else null
-            val echoCanceler = if (AcousticEchoCanceler.isAvailable()) {
-                runCatching { AcousticEchoCanceler.create(recorder.audioSessionId)?.apply { enabled = true } }.getOrNull()
-            } else null
 
             val sampleBuf = ShortArray(frameSamples)
             val packetBuf = ByteArray(XMicProtocol.HEADER_SIZE + frameSamples * 2)
@@ -179,7 +172,7 @@ class MicStreamService : Service() {
 
                 recorder.startRecording()
                 while (isActive) {
-                    val read = recorder.read(sampleBuf, 0, frameSamples)
+                    val read = recorder.read(sampleBuf, 0, frameSamples, AudioRecord.READ_BLOCKING)
                     if (read <= 0) continue
 
                     val res = processor.process(sampleBuf, read)
@@ -213,8 +206,6 @@ class MicStreamService : Service() {
                 )
             } finally {
                 runCatching { recorder.stop() }
-                runCatching { noiseSuppressor?.release() }
-                runCatching { echoCanceler?.release() }
                 recorder.release()
                 runCatching { udpSocket?.close() }
                 runCatching { tcpOut?.close() }

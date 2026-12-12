@@ -26,6 +26,7 @@ public sealed class AudioReceiverEngine : IDisposable
     private BufferedWaveProvider? _buffer;
     private uint _lastUdpSeq;
     private bool _hasReceivedUdp;
+    private bool _playbackStarted;
 
     public volatile bool LocalMute;
     public bool IsRunning => _cts is not null && !_cts.IsCancellationRequested;
@@ -56,21 +57,21 @@ public sealed class AudioReceiverEngine : IDisposable
         var ct = _cts.Token;
         _hasReceivedUdp = false;
         _lastUdpSeq = 0;
+        _playbackStarted = false;
 
         var format = new WaveFormat(48000, 16, 1);
         _buffer = new BufferedWaveProvider(format)
         {
             DiscardOnBufferOverflow = true,
-            BufferDuration = TimeSpan.FromMilliseconds(160)
+            BufferDuration = TimeSpan.FromMilliseconds(400)
         };
 
         _waveOut = new WaveOutEvent
         {
             DeviceNumber = deviceIndex,
-            DesiredLatency = 45
+            DesiredLatency = 80
         };
         _waveOut.Init(_buffer);
-        _waveOut.Play();
 
         RunningChanged?.Invoke(true);
         _ = RunDiscoveryBeaconAsync(Environment.MachineName, port, ct);
@@ -278,6 +279,17 @@ public sealed class AudioReceiverEngine : IDisposable
         {
             byte[] data = frame.PcmPayload.ToArray();
             buffer.AddSamples(data, 0, data.Length);
+        }
+        else if (!_playbackStarted)
+        {
+            byte[] silence = new byte[frame.PcmPayload.Length];
+            buffer.AddSamples(silence, 0, silence.Length);
+        }
+
+        if (!_playbackStarted && buffer.BufferedDuration >= TimeSpan.FromMilliseconds(60))
+        {
+            _waveOut?.Play();
+            _playbackStarted = true;
         }
 
         TelemetryUpdated?.Invoke(frame.LevelDb, frame.GateOpen, effectivelyMuted, frame.Sequence);

@@ -23,7 +23,7 @@ enum class VoiceProfile {
  * 4. Gain + Soft-Knee Limiter (prevents harsh digital clipping)
  */
 class AudioProcessor(
-    @Volatile var sensitivityThresholdDb: Float = -42f,
+    @Volatile var sensitivityThresholdDb: Float = -52f,
     @Volatile var gain: Float = 1.0f,
     @Volatile var isMuted: Boolean = false,
     @Volatile var profile: VoiceProfile = VoiceProfile.STUDIO_CLEAN,
@@ -86,9 +86,9 @@ class AudioProcessor(
 
         if (inputDb >= openThresh) {
             gateIsOpen = true
-            holdFramesRemaining = if (currentProfile == VoiceProfile.NOISY_ROOM) 6 else 10
+            holdFramesRemaining = if (currentProfile == VoiceProfile.NOISY_ROOM) 8 else 14
         } else if (gateIsOpen && inputDb >= closeThresh) {
-            holdFramesRemaining = 6
+            holdFramesRemaining = 8
         } else if (holdFramesRemaining > 0) {
             holdFramesRemaining--
         } else {
@@ -176,8 +176,8 @@ class AudioProcessor(
 
     companion object {
         const val MIN_DB = -96f
-        private const val ATTACK_COEFF = 0.25f
-        private const val RELEASE_COEFF = 0.025f
+        private const val ATTACK_COEFF = 0.05f
+        private const val RELEASE_COEFF = 0.0015f
 
         fun softLimit(sampleNorm: Double): Double {
             val absVal = kotlin.math.abs(sampleNorm)
